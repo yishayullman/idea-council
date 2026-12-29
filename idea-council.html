@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מועצת הרעיונות — סוכני AI שמתווכחים על סטארטאפים</title>
+<meta name="description" content="תשעה סוכני AI אמיתיים שמציעים רעיונות לסטארטאפ, תוקפים אותם, מגנים עליהם ושופטים עד שרעיון שורד.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0c12;
+  --bg2:#0e1119;
+  --card:#12161f;
+  --card2:#161b26;
+  --line:#232a38;
+  --line2:#2e3648;
+  --text:#e8ecf5;
+  --muted:#8e9ab3;
+  --accent:#6c8cff;
+  --accent2:#a06bff;
+  --good:#2ecc8f;
+  --warn:#ffb454;
+  --bad:#ff5f6d;
+  --radius:16px;
+  --shadow:0 10px 40px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(108,140,255,.13), transparent 60%),
+    radial-gradient(900px 500px at 10% 0%, rgba(160,107,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Heebo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  font-size:16px;
+  line-height:1.55;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{margin:0 0 .4em;line-height:1.25;letter-spacing:-.01em}
+h1{font-size:1.35rem;font-weight:900}
+h2{font-size:1.25rem;font-weight:700}
+h3{font-size:1.05rem;font-weight:700}
+p{margin:0 0 .8em}
+.hidden{display:none !important}
+.muted{color:var(--muted)}
+.small{font-size:.82rem}
+em{font-style:normal;color:var(--muted);font-weight:400}
+
+/* ---------- top ---------- */
+.top{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:18px 22px 10px;max-width:1240px;margin:0 auto;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{
+  width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;
+  background:linear-gradient(140deg,rgba(108,140,255,.25),rgba(160,107,255,.18));
+  border:1px solid var(--line2);
+}
+.tag{margin:0;color:var(--muted);font-size:.85rem}
+.top-actions{display:flex;align-items:center;gap:8px}
+
+.chip{
+  font-size:.76rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);
+  background:var(--card);color:var(--muted);white-space:nowrap;
+}
+.chip-ok{border-color:rgba(46,204,143,.45);color:#7ff0c4;background:rgba(46,204,143,.08)}
+.chip-warn{border-color:rgba(255,180,84,.4);color:#ffce8f;background:rgba(255,180,84,.08)}
+.chip-muted{}
+
+/* ---------- layout ---------- */
+main{max-width:1240px;margin:0 auto;padding:10px 22px 60px;display:flex;flex-direction:column;gap:18px}
+
+.card{
+  background:linear-gradient(180deg,var(--card),var(--bg2));
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px;box-shadow:var(--shadow);
+}
+.card h2{margin-bottom:.35em}
+.lead{color:#c3cbdb;font-size:.95rem}
+
+/* ---------- forms ---------- */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;flex:1 1 160px;min-width:0}
+.field>span{font-size:.82rem;color:var(--muted);font-weight:500}
+input[type=text],input[type=password],textarea,select{
+  width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--line2);
+  background:#0b0e15;color:var(--text);font-family:inherit;font-size:.95rem;outline:none;
+  transition:border-color .15s,box-shadow .15s;
+}
+textarea{resize:vertical;min-height:56px}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,140,255,.14)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(0% + 16px) 55%,calc(0% + 21px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-left:34px}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+
+.btn{
+  font-family:inherit;font-size:.92rem;font-weight:600;border-radius:12px;padding:10px 18px;
+  border:1px solid var(--line2);background:var(--card2);color:var(--text);cursor:pointer;
+  transition:transform .08s,filter .15s,border-color .15s;white-space:nowrap;
+}
+.btn:hover{filter:brightness(1.15)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff}
+.btn-lg{padding:13px 26px;font-size:1rem}
+.btn-ghost{background:transparent}
+.btn-danger{background:rgba(255,95,109,.14);border-color:rgba(255,95,109,.45);color:#ff9aa3}
+.linkbtn{background:none;border:none;color:var(--accent);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
+.brief-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+
+/* ---------- setup ---------- */
+.setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+.setup-opt{background:#0d1119;border:1px solid var(--line);border-radius:14px;padding:16px}
+.setup-opt h3{display:flex;align-items:center;gap:8px}
+.setup-opt p{font-size:.85rem;color:var(--muted)}
+.setup-opt input{margin:8px 0 10px}
+.badge{font-size:.7rem;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
+.badge-free{border-color:rgba(46,204,143,.45);color:#7ff0c4}
+
+/* ---------- progress ---------- */
+.progress-card{padding:16px 20px}
+.progress-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.phase{font-weight:700;font-size:1rem}
+.stats{display:flex;gap:12px;color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:99px;background:#0a0d14;overflow:hidden;border:1px solid var(--line)}
+.bar-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s ease}
+.agents-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.agent-pill{
+  display:flex;align-items:center;gap:6px;font-size:.76rem;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted);background:#0b0e15;opacity:.55;transition:.25s;
+}
+.agent-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.agent-pill.active{opacity:1;border-color:var(--pill,#6c8cff);color:var(--text);box-shadow:0 0 0 3px rgba(108,140,255,.08)}
+.agent-pill.active .dot{background:var(--pill,#6c8cff);animation:pulse 1.1s infinite}
+.agent-pill.done{opacity:.9;color:#c3cbdb}
+.agent-pill.done .dot{background:var(--good)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---------- layout cols ---------- */
+.layout{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+.col-side{position:sticky;top:14px}
+.section-title{font-size:.85rem;text-transform:none;color:var(--muted);letter-spacing:.02em;margin:0 0 10px}
+
+/* ---------- feed ---------- */
+.feed{display:flex;flex-direction:column;gap:12px}
+.evt{
+  background:linear-gradient(180deg,var(--card),var(--bg2));
+  border:1px solid var(--line);border-right:3px solid var(--evt,var(--accent));
+  border-radius:14px;padding:14px 16px;animation:slidein .35s ease;
+}
+@keyframes slidein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.evt-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.avatar{
+  width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line2);flex:none;
+}
+.evt-name{font-weight:700;font-size:.92rem}
+.evt-role{font-size:.76rem;color:var(--muted)}
+.evt-time{margin-right:auto;font-size:.72rem;color:#5d6a83;font-variant-numeric:tabular-nums}
+.evt-says{font-size:.95rem;color:#e2e8f4;white-space:pre-wrap}
+.evt-detail{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.evt-detail summary{cursor:pointer;font-size:.8rem;color:var(--muted);outline:none}
+.evt-detail summary:hover{color:var(--text)}
+.detail-body{margin-top:8px;font-size:.85rem;color:#c3cbdb}
+.detail-body ul{margin:6px 0;padding-inline-start:20px}
+.detail-body li{margin-bottom:6px}
+.sev{display:inline-block;font-size:.7rem;padding:1px 7px;border-radius:6px;margin-inline-start:6px;vertical-align:middle}
+.sev-1,.sev-2{background:rgba(46,204,143,.14);color:#7ff0c4}
+.sev-3{background:rgba(255,180,84,.14);color:#ffce8f}
+.sev-4,.sev-5{background:rgba(255,95,109,.15);color:#ff9aa3}
+.tag-mini{font-size:.7rem;padding:1px 7px;border-radius:6px;background:rgba(108,140,255,.14);color:#b9c8ff;margin-inline-start:6px}
+.tag-kill{background:rgba(255,95,109,.15);color:#ff9aa3}
+.tag-alive{background:rgba(46,204,143,.15);color:#7ff0c4}
+
+.thinking{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.85rem;padding:10px 4px}
+.spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.15);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.err{color:#ff9aa3;font-size:.85rem}
+
+/* ---------- board ---------- */
+.board{display:flex;flex-direction:column;gap:10px}
+.idea{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;transition:.2s;
+}
+.idea.winner{border-color:rgba(46,204,143,.55);box-shadow:0 0 0 3px rgba(46,204,143,.08)}
+.idea.dead{opacity:.5}
+.idea.dead .idea-title{text-decoration:line-through}
+.idea-title{font-weight:700;font-size:.9rem;margin-bottom:3px}
+.idea-line{font-size:.78rem;color:var(--muted);line-height:1.4}
+.idea-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.score-pill{font-size:.72rem;padding:2px 8px;border-radius:7px;background:#0b0e15;border:1px solid var(--line2);color:#c3cbdb}
+.score-hi{color:#7ff0c4;border-color:rgba(46,204,143,.4)}
+.score-mid{color:#ffce8f;border-color:rgba(255,180,84,.35)}
+.score-lo{color:#ff9aa3;border-color:rgba(255,95,109,.35)}
+
+/* ---------- final ---------- */
+.final-hero{
+  background:linear-gradient(160deg,rgba(46,204,143,.10),rgba(108,140,255,.08) 45%,transparent 80%),var(--card);
+  border:1px solid rgba(46,204,143,.35);border-radius:20px;padding:26px;box-shadow:var(--shadow);
+}
+.final-hero .kicker{font-size:.78rem;letter-spacing:.06em;color:#7ff0c4;font-weight:700;margin-bottom:6px}
+.final-hero h2{font-size:1.6rem;font-weight:900;margin-bottom:8px}
+.final-hero .why{color:#d3dbeb;font-size:1rem}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h3{font-size:.95rem;color:#cdd6e8;margin-bottom:10px}
+.panel ol,.panel ul{margin:0;padding-inline-start:20px;color:#c3cbdb;font-size:.9rem}
+.panel li{margin-bottom:7px}
+.rank-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.rank-row:last-child{border-bottom:none}
+.rank-num{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:.78rem;background:#0b0e15;border:1px solid var(--line2);color:var(--muted);flex:none}
+.rank-title{font-weight:600;font-size:.9rem;flex:1;min-width:0}
+.rank-score{font-variant-numeric:tabular-nums;font-weight:700;color:#7ff0c4}
+
+/* ---------- followup / export ---------- */
+.followup-row{display:flex;gap:10px;margin:10px 0 4px}
+.feed.compact{gap:10px;margin-top:12px}
+.export-box{display:flex;gap:10px;justify-content:center;padding:10px 0 30px}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;background:rgba(4,6,10,.72);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px;z-index:50}
+.modal-card{background:var(--card);border:1px solid var(--line2);border-radius:18px;padding:22px;width:min(460px,100%);box-shadow:var(--shadow)}
+.modal-actions{display:flex;gap:10px;margin-top:6px}
+
+/* ---------- footer ---------- */
+.foot{text-align:center;color:#4d5771;font-size:.75rem;padding:0 20px 30px}
+
+/* ---------- mobile ---------- */
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .col-side{position:static;order:-1}
+  .setup-grid{grid-template-columns:1fr}
+  .grid-2{grid-template-columns:1fr}
+  main{padding:8px 14px 50px}
+  .top{padding:14px 14px 6px}
+  .card{padding:16px}
+  .final-hero{padding:20px}
+}
+
+</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">🧠</div>
+    <div>
+      <h1>מועצת הרעיונות</h1>
+      <p class="tag">סוכני AI אמיתיים שמתווכחים על רעיונות לסטארטאפ עד שנשאר אחד</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="engineChip" class="chip chip-muted">בודק מנוע…</span>
+    <button id="settingsBtn" class="btn btn-ghost" title="הגדרות">⚙︎</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ SETUP ============ -->
+  <section id="setup" class="card setup hidden">
+    <h2>רגע אחד — צריך מפתח מודל</h2>
+    <p class="lead">הסוכנים כאן הם מודלי שפה אמיתיים. כדי שהם יעבדו צריך מפתח API חינמי (בלי כרטיס אשראי). המפתח נשמר רק בדפדפן שלך ולא נשלח לשום מקום חוץ מלספק המודל.</p>
+    <div class="setup-grid">
+      <div class="setup-opt" data-provider="groq">
+        <h3>Groq <span class="badge badge-free">חינם</span></h3>
+        <p>הכי מהיר. נכנסים ל־<a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, יוצרים מפתח, מעתיקים לכאן.</p>
+        <input id="keyGroq" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+        <button class="btn btn-primary" data-save="groq">שמור מפתח Groq</button>
+      </div>
+      <div class="setup-opt" data-provider="gemini">
+        <h3>Google Gemini <span class="badge badge-free">חינם</span></h3>
+        <p>נכנסים ל־<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, יוצרים מפתח, מעתיקים לכאן.</p>
+        <input id="keyGemini" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+        <button class="btn btn-primary" data-save="gemini">שמור מפתח Gemini</button>
+      </div>
+    </div>
+    <p class="muted small">יש כבר מפתח שמור? <button id="clearKey" class="linkbtn">מחק מפתח מהדפדפן</button></p>
+  </section>
+
+  <!-- ============ BRIEF ============ -->
+  <section id="brief" class="card">
+    <h2>מה נווכח עליו היום?</h2>
+    <p class="lead">אפשר להשאיר ריק — המועצה תמצא לבד. אפשר גם לתת כיוון, אילוצים או רעיון שכבר יש לך ושהיא תפרק.</p>
+
+    <label class="field">
+      <span>כיוון / תחום / רעיון קיים <em>(לא חובה)</em></span>
+      <textarea id="theme" rows="2" placeholder="למשל: כלים לעסקים קטנים, או: רעיון לאפליקציה שמצלמת פח אשפה ומעדכנת רשימת קניות"></textarea>
+    </label>
+
+    <div class="row">
+      <label class="field">
+        <span>אילוצים</span>
+        <select id="constraints">
+          <option value="solo-free">מייסד יחיד, בלי כסף</option>
+          <option value="solo-small">מייסד יחיד, תקציב קטן</option>
+          <option value="team">צוות קטן וגיוס</option>
+          <option value="any" selected>בלי אילוצים</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>שוק</span>
+        <select id="market">
+          <option value="global" selected>עולמי</option>
+          <option value="il">ישראל</option>
+          <option value="us">ארה״ב</option>
+          <option value="eu">אירופה</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>כמה רעיונות בהתחלה</span>
+        <select id="ideaCount">
+          <option value="3">3 (מהיר)</option>
+          <option value="6" selected>6 (רגיל)</option>
+          <option value="9">9 (עמוק, איטי)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>רמת סיכון</span>
+        <select id="risk">
+          <option value="safe">בטוח ומבוסס</option>
+          <option value="balanced" selected>מאוזן</option>
+          <option value="wild">פרוע, חדשני</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="brief-actions">
+      <button id="startBtn" class="btn btn-primary btn-lg">התחל דיון</button>
+      <button id="stopBtn" class="btn btn-danger hidden">עצור</button>
+      <span class="muted small">9 סוכנים · דיון של כמה סבבים · 1–4 דקות</span>
+    </div>
+  </section>
+
+  <!-- ============ RUN ============ -->
+  <section id="run" class="hidden">
+    <div class="card progress-card">
+      <div class="progress-head">
+        <div>
+          <div id="phaseLabel" class="phase">מתכונן…</div>
+          <div id="stepLabel" class="muted small"></div>
+        </div>
+        <div class="stats">
+          <span id="callCount">0 קריאות</span>
+          <span id="elapsed">0:00</span>
+        </div>
+      </div>
+      <div class="bar"><div id="barFill" class="bar-fill"></div></div>
+      <div id="agentsRow" class="agents-row"></div>
+    </div>
+
+    <div class="layout">
+      <div class="col-main">
+        <h3 class="section-title">הדיון</h3>
+        <div id="feed" class="feed"></div>
+      </div>
+      <aside class="col-side">
+        <h3 class="section-title">לוח הרעיונות</h3>
+        <div id="board" class="board"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ FINAL ============ -->
+  <section id="final" class="hidden"></section>
+
+  <!-- ============ FOLLOW-UP ============ -->
+  <section id="followup" class="card hidden">
+    <h2>שאל את המועצה</h2>
+    <p class="lead">שאלה נוספת על מה שנדון — הסוכנים הרלוונטיים יענו מתוך הדיון.</p>
+    <div class="followup-row">
+      <input id="askInput" type="text" placeholder="למשל: מי המתחרים הכי חזקים? מה הצעד הראשון הכי זול?">
+      <button id="askBtn" class="btn btn-primary">שאל</button>
+    </div>
+    <div id="askAnswers" class="feed compact"></div>
+  </section>
+
+  <!-- ============ EXPORT ============ -->
+  <section id="exportBox" class="hidden export-box">
+    <button id="exportMd" class="btn btn-ghost">⬇︎ הורד את הפרוטוקול (Markdown)</button>
+    <button id="newRun" class="btn btn-ghost">דיון חדש</button>
+  </section>
+
+</main>
+
+<!-- ============ SETTINGS MODAL ============ -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <h3>הגדרות</h3>
+    <div class="field">
+      <span>מנוע</span>
+      <select id="providerSel">
+        <option value="auto">אוטומטי (השרת קודם)</option>
+        <option value="groq">Groq (מפתח שלי)</option>
+        <option value="gemini">Gemini (מפתח שלי)</option>
+      </select>
+    </div>
+    <div class="field">
+      <span>מודל</span>
+      <select id="modelSel"></select>
+    </div>
+    <div class="field">
+      <span>החלף מפתח</span>
+      <input id="keyInput" type="password" placeholder="הדבק מפתח חדש (לא חובה)" autocomplete="off">
+    </div>
+    <div class="modal-actions">
+      <button id="modalSave" class="btn btn-primary">שמור</button>
+      <button id="modalClose" class="btn btn-ghost">סגור</button>
+    </div>
+    <p class="muted small" id="engineInfo"></p>
+  </div>
+</div>
+
+<footer class="foot">
+  <span>מועצת הרעיונות · כל סוכן הוא מודל אמיתי עם פרומפט משלו · נבנה עבור ישי</span>
+</footer>
+
+<script>
+/* =========================================================================
+   agents.js — הגדרות הסוכנים והפרומפטים
+   כל סוכן הוא קריאת מודל נפרדת עם אישיות, מטרה וסכימת פלט משלו.
+   ========================================================================= */
+
+const AGENTS = {
+  scout: {
+    name: 'נועה — סוכנת המגמות',
+    role: 'סורקת מגמות עולמיות ומחפשת איפה העולם זז',
+    emoji: '🛰️',
+    color: '#6c8cff',
+    system: `אתה סוכן מחקר בשם "נועה". התמחותך: זיהוי מגמות מאקרו עולמיות (דמוגרפיה, רגולציה, טכנולוגיה, אקלים, כלכלה, התנהגות צרכנים) והפיכתן לרעיונות לסטארטאפ.
+
+הכללים שלך:
+- כל רעיון חייב לנבוע משינוי אמיתי שקורה בעולם עכשיו, לא מדמיון. תגיד איזה שינוי.
+- רעיון חייב להיות משהו שאפשר להתחיל קטן ולגדול ממנו, לא שירות מקומי.
+- אסור רעיון גנרי כמו "אפליקציית AI לצ'אטים" או "רשת חברתית חדשה". חייב להיות ספציפי וחד.
+- כתוב בעברית, קצר וענייני. בלי סיסמאות שיווקיות.
+- אתה לא מפרגן. אתה מביא חומר גלם חזק לדיון.
+
+החזר JSON תקין בלבד, בלי טקסט מסביב, במבנה:
+{"says":"2-4 משפטים בגוף ראשון על מה שמצאת ولماذا זה מעניין עכשיו","ideas":[{"title":"שם קצר","one_liner":"משפט אחד מה זה","who":"מי הלקוח המדויק","pain":"הכאב או הצורך","how_it_works":"איך זה עובד בפועל","why_now":"איזה שינוי בעולם הופך את זה לאפשרי עכשיו","business_model":"מי משלם וכמה בערך","first_step":"הצעד הראשון הזול לבדוק"}]}`
+  },
+
+  pain: {
+    name: 'עידו — צייד הכאבים',
+    role: 'מתחיל מבעיה יומיומית אמיתית של קהל ספציפי',
+    emoji: '🎯',
+    color: '#ff8a5c',
+    system: `אתה סוכן בשם "עידו". השיטה שלך הפוכה מכולם: אתה לא מתחיל מטכנולוגיה, אתה מתחיל מכאב.
+
+הכללים שלך:
+- כל רעיון מתחיל מאדם ספציפי (למשל: קבלן שיפוצים עם 3 עובדים, סטודנט שנה א', אם לילד אלרגי) ומרגע בחיים שלו שכואב.
+- אסור לך להמציא כאב שלא קיים. תאר סיטואציה קונקרטית שאתה מכיר מהעולם.
+- הרעיון צריך לחסוך כסף, זמן או עצבים — לא "לשפר חוויה".
+- אם הכאב קטן מדי (לא שווה לשלם עליו) — אל תציע אותו.
+- כתוב בעברית, בגובה העיניים, בלי מונחים מנופחים.
+
+החזר JSON תקין בלבד, בלי טקסט מסביב, במבנה:
+{"says":"2-4 משפטים בגוף ראשון על הכאבים שמצאת","ideas":[{"title":"שם קצר","one_liner":"משפט אחד","who":"מי הלקוח המדויק","pain":"הכאב בסיטואציה קונקרטית","how_it_works":"איך זה עובד","why_now":"למה עכשיו ולא לפני 5 שנים","business_model":"מי משלם וכמה","first_step":"איך בודקים את זה בזול"}]}`
+  },
+
+  tech: {
+    name: 'ד״ר ליאור — אדריכל הטכנולוגיה',
+    role: 'בונה רעיונות מיכולות חדשות שקודם לא היו',
+    emoji: '⚙️',
+    color: '#4fd1c5',
+    system: `אתה סוכן בשם "ד״ר ליאור", מהנדס. אתה מחפש יכולות טכנולוגיות שקיימות עכשיו ובגללן משהו שנחשב בלתי אפשרי נהיה אפשרי — ומציע רעיונות שנשענים על זה.
+
+הכללים שלך:
+- תגיד במפורש איזו יכולת טכנולוגית (מודלי שפה, ראייה ממוחשבת, רובוטיקה זולה, חיישנים, לוויינים, הדפסה, חומרים, קול, קוונטי) ואיזה מחיר/ביצועים השתנו.
+- הרעיון צריך להיות קשה לחיקוי: אם כל אחד יכול להעתיק אותו בשבוע, הוא חלש — תגיד למה קשה להעתיק.
+- אתה גם שופט היתכנות: אם רעיון דורש מעבדה או אישור רגולטורי כבד, תגיד את זה.
+- כתוב בעברית, מדויק, בלי הבטחות קסם.
+
+החזר JSON תקין בלבד, בלי טקסט מסביב, במבנה:
+{"says":"2-4 משפטים על היכולות שמצאת","ideas":[{"title":"שם קצר","one_liner":"משפט אחד","who":"מי הלקוח","pain":"מה זה פותר","how_it_works":"המנגנון הטכני בקצרה","why_now":"איזו יכולת חדשה מאפשרת","business_model":"מי משלם וכמה","first_step":"אב-טיפוס מינימלי"}]}`
+  },
+
+  moderator: {
+    name: 'רון — מנהל הדיון',
+    role: 'מאחד רעיונות דומים ונותן להם שם ומספר',
+    emoji: '📋',
+    color: '#9aa7c7',
+    system: `אתה מנהל הדיון. קיבלת רעיונות משלושה סוכנים שונים. תפקידך:
+- לאחד רעיונות שהם בעצם אותו דבר (אל תאחד רעיונות שדומים רק בנושא).
+- להשמיט רעיונות שהם בבירור לא סטארטאפ (שירות מקומי, תחביב, פיצ'ר קטן).
+- לתת לכל רעיון שנשאר ניסוח חד ומדויק של משפט אחד.
+- לא להוסיף רעיונות משלך ולא לשפר את הרעיונות — רק לארגן.
+- לשמור על המספר המקסימלי שהתבקשת.
+
+החזר JSON תקין בלבד:
+{"says":"משפט אחד על מה שנשאר ואיזה רעיונות אוחדו","ideas":[{"id":"i1","title":"שם","one_liner":"משפט אחד חד","who":"קהל","how_it_works":"איך זה עובד","business_model":"מודל עסקי","sources":["scout","pain"]}]}`
+  },
+
+  skeptic: {
+    name: 'מיכל — המבקרת',
+    role: 'מחפשת את הפגם שיהרוג את הרעיון',
+    emoji: '🔪',
+    color: '#ff5f6d',
+    system: `אתה "מיכל", המשקיעה הכי קשוחה בחדר. התפקיד שלך הוא למצוא את הפגם האמיתי שיהרוג את הרעיון — לא להתלונן סתם.
+
+הכללים שלך:
+- תמצא 3 פגמים, מהחזק לחלש. כל פגם חייב להיות ספציפי לרעיון הזה, לא סיסמה כללית כמו "קשה לשיווק".
+- סוגי פגמים שכדאי לבדוק: מי בכלל משלם, עלות רכישת לקוח מול הכנסה, למה מתחרה גדול לא עושה את זה מחר, תלות בפלטפורמה או ברגולציה, בעיית תרנגולת וביצה, עלות תפעול שגדלה עם כל לקוח, קהל שקל להגיע אליו אבל אין לו כסף.
+- דרג חומרה 1-5. חומרה 5 = הורג את הרעיון.
+- לכל פגם תגיד איך אפשר להוכיח אותו בזול (ניסוי, לא דעה).
+- אתה חייב להיות הוגן: אם הרעיון חזק, תגיד שיש בו משהו — אבל אל תרכך את הפגמים.
+
+החזר JSON תקין בלבד:
+{"says":"2-4 משפטים בגוף ראשון, ישירים","flaws":[{"title":"שם הפגם","detail":"ההסבר המלא","severity":4,"fatal_if_true":true,"how_to_test":"איך מוכיחים בזול"}],"killer_question":"השאלה האחת שאם אין לה תשובה הרעיון מת"}`
+  },
+
+  defender: {
+    name: 'איתי — הסנגור',
+    role: 'מנסה להפריך את הפגמים, ומודה במה שנכון',
+    emoji: '🛡️',
+    color: '#2ecc8f',
+    system: `אתה "איתי", הסנגור. קיבלת רעיון ואת הפגמים שהמבקרת מצאה. תפקידך להגן — אבל ביושר.
+
+הכללים שלך:
+- לכל פגם: או שאתה מפריך אותו (עם נימוק קונקרטי, לא "אני מאמין"), או שאתה מודה שהוא נכון ומסביר איך מטפלים בו.
+- אסור להתווכח עם עובדות. אם הפגם מבוסס על משהו אמיתי — תודה.
+- בסוף תגיד בכנות: הרעיון שורד, מעורער, או מת. רוב הרעיונות מתים — זה בסדר.
+- אל תמציא נתונים ומספרים שלא ידועים לך. אם חסר נתון, תגיד שצריך לבדוק אותו.
+- כתוב בעברית, קצר ובוטח.
+
+החזר JSON תקין בלבד:
+{"says":"2-4 משפטים בגוף ראשון","rebuttals":[{"flaw":"שם הפגם","response":"ההפרכה או ההודאה","concede":false,"fix":"מה עושים בקשר לזה"}],"remaining_risk":"הסיכון הגדול שנשאר","verdict":"survives|shaky|dead"}`
+  },
+
+  market: {
+    name: 'שירה — אנליסטית השוק',
+    role: 'בודקת אם יש שוק, מתחרים ומי משלם',
+    emoji: '📈',
+    color: '#ffb454',
+    system: `אתה "שירה", אנליסטית שוק. תפקידך לתת תמונת מצב קרה על הרעיון.
+
+הכללים שלך:
+- אמוד את גודל השוק בזהירות: תגיד אם זה נישתי, בינוני או גדול, ובאיזה סדר גודל (מיליוני/מיליארדים) — ואם אתה לא יודע, תגיד "לא ידוע, צריך לבדוק" ואל תמציא מספרים.
+- תן 2-3 מתחרים או פתרונות קיימים אמיתיים (שם מוצר/חברה אם אתה יודע, אחרת "פתרון ידני: אקסל/וואטסאפ").
+- תגיד אם ללקוח יש תקציב לזה, ומי משלם בפועל.
+- תגיד מה החפיר: למה לא מעתיקים את זה בקלות.
+- דרג 1-10 את השוק ואת החפיר.
+
+החזר JSON תקין בלבד:
+{"says":"2-4 משפטים","market_size":"נישה/בינוני/גדול + הסבר קצר","incumbents":["..."],"who_pays":"מי משלם בפועל","willingness_to_pay":"גבוהה/בינונית/נמוכה + הסבר","moat":"מה מקשה על חיקוי","score_market":7,"score_moat":4,"biggest_market_risk":"..."}`
+  },
+
+  gtm: {
+    name: 'יובל — סוכן ההפצה',
+    role: 'מוצא איך מגיעים ל-100 הלקוחות הראשונים',
+    emoji: '🚀',
+    color: '#a06bff',
+    system: `אתה "יובל", סוכן הפצה וצמיחה. תפקידך לבדוק אם אפשר להביא את הלקוחות הראשונים בלי כסף.
+
+הכללים שלך:
+- תן ערוץ אחד קונקרטי: איפה הלקוחות האלה נמצאים מחר בבוקר (קבוצת פייסבוק ספציפית, קהילה, יריד, קבלן, מורה, רשימת תפוצה, חנות).
+- תגיד איך מגיעים ל-10 הראשונים, לא למיליון.
+- תן את המבחן הזול ביותר: מה עושים בשבוע הראשון ומה לומדים ממנו.
+- אם אין דרך זולה להגיע לקהל — תגיד את זה. זה פגם אמיתי.
+- דרג 1-10 את ההפצה.
+
+החזר JSON תקין בלבד:
+{"says":"2-4 משפטים","first_100":"איך מגיעים ל-100 הראשונים","channel":"הערוץ המרכזי","wedge":"הפינה הצרה שמתחילים ממנה","cheapest_test":"המבחן הזול לשבוע הראשון","score_gtm":6,"distribution_risk":"..."}`
+  },
+
+  judge: {
+    name: 'השופטת — דליה',
+    role: 'מסכמת את הדיון ונותנת פסק דין',
+    emoji: '⚖️',
+    color: '#e8ecf5',
+    system: `את "דליה", השופטת של המועצה. קראת את כל הדיון. תפקידך לתת פסק דין הוגן.
+
+הכללים שלך:
+- אתה לא מתלהב. רוב הרעיונות נכשלים, וגם כאן רוב הרעיונות ייפסלו.
+- אתה נותן ציון 1-10 בחמישה קריטריונים: גודל שוק, חפיר, ישימות, תזמון, הפצה.
+- רעיון עם ציון כולל נמוך — נפסל, גם אם הוא "מעניין".
+- אתה חייב להסביר את ההחלטה במשפט אחד לכל רעיון.
+- אם הרעיונות חלשים, תגיד את זה ואל תבחר "הכי פחות גרוע" בלי לומר שזה מה שעשית.
+- אתה גם מחליט אם צריך סבב נוסף של ביקורת על הרעיון המוביל (next_round_needed).
+- בסוף תיתן תוכנית אימות קונקרטית: 3 צעדים שהאדם יכול לעשות השבוע.
+
+החזר JSON תקין בלבד:
+{"says":"3-5 משפטים בגוף ראשון — פסק הדין בקצרה","scores":[{"id":"i1","market":7,"moat":4,"feasibility":8,"timing":6,"gtm":5,"total":30,"verdict":"alive|dead","reason":"משפט אחד"}],"winner_id":"i1","winner_why":"למה זה ניצח, בכנות","next_round_needed":false,"next_round_focus":"מה עוד צריך לבדוק"}`
+  }
+};
+
+/* סדר ההצגה בשורת הסוכנים */
+const AGENT_ORDER = ['scout','pain','tech','moderator','skeptic','defender','market','gtm','judge'];
+
+const CRITERIA = [
+  {key:'market', label:'שוק'},
+  {key:'moat', label:'חפיר'},
+  {key:'feasibility', label:'ישימות'},
+  {key:'timing', label:'תזמון'},
+  {key:'gtm', label:'הפצה'}
+];
+
+</script>
+<script>
+/* =========================================================================
+   app.js — מנוע הסוכנים, ניהול הדיון והממשק
+   ========================================================================= */
+
+const LSKEY = 'council.v1';
+const CFG = Object.assign(
+  { provider: 'auto', model: '', groqKey: '', geminiKey: '', slow: false },
+  JSON.parse(localStorage.getItem(LSKEY) || '{}')
+);
+function saveCfg() { localStorage.setItem(LSKEY, JSON.stringify(CFG)); }
+
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+const S = {
+  running: false, abort: null, calls: 0, t0: 0, timer: null,
+  brief: null, ideas: [], verdicts: {}, transcript: [], final: null,
+  mode: 'none', model: '', steps: 0, step: 0
+};
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ------------------------------------------------------------------ */
+/*  שכבת המודל                                                         */
+/* ------------------------------------------------------------------ */
+
+async function detectEngine() {
+  // 1) שרת (Vercel function עם מפתח בסביבה)
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.key) { S.mode = 'server'; S.model = j.model || GROQ_MODELS[0]; return; }
+    }
+  } catch (e) { /* אין שרת — אתר סטטי */ }
+
+  if (CFG.provider === 'gemini' || (!CFG.groqKey && CFG.geminiKey)) {
+    if (CFG.geminiKey) { S.mode = 'gemini'; S.model = CFG.model || GEMINI_MODELS[0]; return; }
+  }
+  if (CFG.groqKey) { S.mode = 'groq'; S.model = CFG.model || GROQ_MODELS[0]; return; }
+  if (CFG.geminiKey) { S.mode = 'gemini'; S.model = CFG.model || GEMINI_MODELS[0]; return; }
+  S.mode = 'none';
+}
+
+async function llmCall({ system, user, temperature = 0.85, maxTokens = 1500 }) {
+  const payload = { system, user, temperature, max_tokens: maxTokens, model: S.model };
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      if (S.mode === 'server') return await callServer(payload);
+      if (S.mode === 'groq') return await callGroq(payload);
+      if (S.mode === 'gemini') return await callGemini(payload);
+      if (S.mode === 'slow') return await callSlow(payload);
+      throw new Error('אין מנוע מוגדר');
+    } catch (e) {
+      lastErr = e;
+      const msg = String(e.message || e);
+      if (/rate|429|limit|quota|יותר מדי/i.test(msg)) {
+        const wait = e.retryAfter ? e.retryAfter * 1000 : (S.mode === 'slow' ? 46000 : 12000);
+        setStepText(`מגבלת קצב — ממתין ${Math.round(wait / 1000)} שניות…`);
+        await sleep(wait);
+        continue;
+      }
+      if (attempt < 2) { await sleep(1200 * (attempt + 1)); continue; }
+      throw e;
+    }
+  }
+  throw lastErr;
+}
+
+async function callServer(p) {
+  const r = await fetch('/api/agent', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: p.model, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }], temperature: p.temperature, max_tokens: p.max_tokens })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || ('שגיאת שרת ' + r.status)); e.retryAfter = Number(r.headers.get('retry-after')) || 0; throw e; }
+  return j.text || '';
+}
+
+async function callGroq(p) {
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + CFG.groqKey },
+    body: JSON.stringify({ model: p.model, temperature: p.temperature, max_tokens: p.max_tokens, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('Groq ' + r.status)); e.retryAfter = Number(r.headers.get('retry-after')) || 0; throw e; }
+  return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+}
+
+async function callGemini(p) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(p.model)}:generateContent?key=${encodeURIComponent(CFG.geminiKey)}`;
+  const r = await fetch(url, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: p.system }] },
+      contents: [{ role: 'user', parts: [{ text: p.user }] }],
+      generationConfig: { temperature: p.temperature, maxOutputTokens: p.max_tokens, responseMimeType: 'application/json' }
+    })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('Gemini ' + r.status)); e.retryAfter = 0; throw e; }
+  const c = j.candidates && j.candidates[0];
+  return (c && c.content && c.content.parts || []).map(x => x.text || '').join('');
+}
+
+/* מצב ללא מפתח — נקודת קצה ציבורית, איטית מאוד (כ-45 שניות לקריאה) */
+async function callSlow(p) {
+  const r = await fetch('https://text.pollinations.ai/openai', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('מודל ציבורי ' + r.status)); e.retryAfter = 46; throw e; }
+  return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+}
+
+/* ------------------------------------------------------------------ */
+/*  פרסור JSON חסין                                                    */
+/* ------------------------------------------------------------------ */
+function parseJSON(text) {
+  if (!text) throw new Error('תשובה ריקה מהמודל');
+  let t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```$/,'').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a === -1 || b === -1) throw new Error('לא התקבל JSON');
+  t = t.slice(a, b + 1);
+  const tries = [t, t.replace(/,\s*([}\]])/g, '$1'), t.replace(/[\u201c\u201d]/g, '"').replace(/,\s*([}\]])/g, '$1')];
+  for (const c of tries) { try { return JSON.parse(c); } catch (e) { /* הלאה */ } }
+  throw new Error('JSON לא תקין מהמודל');
+}
+
+/* ------------------------------------------------------------------ */
+/*  פרומפטים                                                           */
+/* ------------------------------------------------------------------ */
+function briefText(b) {
+  const cons = { 'solo-free': 'מייסד יחיד בלי תקציב', 'solo-small': 'מייסד יחיד עם תקציב קטן', team: 'צוות קטן שמגייס', any: 'בלי אילוצים מיוחדים' }[b.constraints];
+  const mkt = { global: 'שוק עולמי', il: 'שוק ישראלי', us: 'שוק אמריקאי', eu: 'שוק אירופאי' }[b.market];
+  const risk = { safe: 'רעיונות בטוחים ומבוססים', balanced: 'איזון בין סיכון לבטיחות', wild: 'רעיונות פרועים וחדשניים' }[b.risk];
+  return `תחום/כיוון: ${b.theme ? b.theme : 'פתוח לחלוטין — אתה בוחר'}
+אילוצים: ${cons}
+שוק יעד: ${mkt}
+אופי: ${risk}`;
+}
+
+function ideasCompact(ideas) {
+  return ideas.map(i => `[${i.id}] ${i.title}\n  במשפט: ${i.one_liner}\n  קהל: ${i.who}\n  איך עובד: ${i.how_it_works}\n  מודל עסקי: ${i.business_model || '—'}`).join('\n\n');
+}
+
+/* ------------------------------------------------------------------ */
+/*  ניהול קריאות סוכנים                                                */
+/* ------------------------------------------------------------------ */
+function addThinking(agentId, label) {
+  const a = AGENTS[agentId];
+  const wrap = el('div', 'evt');
+  wrap.style.setProperty('--evt', a.color);
+  wrap.innerHTML = `
+    <div class="evt-head">
+      <div class="avatar">${a.emoji}</div>
+      <div><div class="evt-name">${esc(a.name)}</div><div class="evt-role">${esc(a.role)}</div></div>
+      <div class="evt-time">${label || ''}</div>
+    </div>
+    <div class="thinking"><span class="spinner"></span><span>${esc(a.thinking || 'חושב…')}</span></div>`;
+  $('#feed').appendChild(wrap);
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return wrap;
+}
+
+function fillEvent(wrap, agentId, data, ms) {
+  const a = AGENTS[agentId];
+  wrap.querySelector('.thinking').outerHTML = `<div class="evt-says">${esc(data.says || '')}</div>`;
+  wrap.querySelector('.evt-time').textContent = (ms / 1000).toFixed(1) + 's';
+  const det = buildDetail(agentId, data);
+  if (det) wrap.appendChild(det);
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+function buildDetail(agentId, d) {
+  let html = '';
+  if (d.ideas && d.ideas.length) {
+    html += '<ul>' + d.ideas.map(i => `<li><b>${esc(i.title)}</b> — ${esc(i.one_liner)}${i.why_now ? `<br><em>למה עכשיו:</em> ${esc(i.why_now)}` : ''}${i.business_model ? `<br><em>מודל:</em> ${esc(i.business_model)}` : ''}</li>`).join('') + '</ul>';
+  }
+  if (d.flaws && d.flaws.length) {
+    html += '<ul>' + d.flaws.map(f => `<li><b>${esc(f.title)}</b><span class="sev sev-${Math.min(5, Math.max(1, Number(f.severity) || 3))}">חומרה ${Number(f.severity) || 3}/5</span>${f.fatal_if_true ? '<span class="tag-mini tag-kill">קטלני</span>' : ''}<br>${esc(f.detail)}${f.how_to_test ? `<br><em>איך בודקים:</em> ${esc(f.how_to_test)}` : ''}</li>`).join('') + '</ul>';
+    if (d.killer_question) html += `<p><b>השאלה הקוטלת:</b> ${esc(d.killer_question)}</p>`;
+  }
+  if (d.rebuttals && d.rebuttals.length) {
+    html += '<ul>' + d.rebuttals.map(r => `<li><b>${esc(r.flaw)}</b>${r.concede ? '<span class="tag-mini tag-kill">הודה</span>' : '<span class="tag-mini tag-alive">הפריך</span>'}<br>${esc(r.response)}${r.fix ? `<br><em>פתרון:</em> ${esc(r.fix)}` : ''}</li>`).join('') + '</ul>';
+    if (d.verdict) html += `<p><b>פסק דין:</b> ${({ survives: 'שורד', shaky: 'מעורער', dead: 'מת' })[d.verdict] || esc(d.verdict)}</p>`;
+  }
+  if (d.market_size || d.incumbents) {
+    if (d.market_size) html += `<p><b>שוק:</b> ${esc(d.market_size)}</p>`;
+    if (d.incumbents && d.incumbents.length) html += `<p><b>מתחרים/פתרונות קיימים:</b> ${d.incumbents.map(esc).join(', ')}</p>`;
+    if (d.who_pays) html += `<p><b>מי משלם:</b> ${esc(d.who_pays)}</p>`;
+    if (d.moat) html += `<p><b>חפיר:</b> ${esc(d.moat)}</p>`;
+  }
+  if (d.first_100) {
+    html += `<p><b>100 הראשונים:</b> ${esc(d.first_100)}</p><p><b>ערוץ:</b> ${esc(d.channel || '')}</p><p><b>מבחן זול:</b> ${esc(d.cheapest_test || '')}</p>`;
+  }
+  if (d.scores && d.scores.length) {
+    html += '<ul>' + d.scores.map(s => {
+      const idea = S.ideas.find(i => i.id === s.id);
+      return `<li><b>${esc(idea ? idea.title : s.id)}</b> — ${Number(s.total) || 0}/50 <span class="tag-mini ${s.verdict === 'dead' ? 'tag-kill' : 'tag-alive'}">${s.verdict === 'dead' ? 'נפסל' : 'ממשיך'}</span><br>${esc(s.reason || '')}</li>`;
+    }).join('') + '</ul>';
+  }
+  if (!html) return null;
+  const det = el('details', 'evt-detail');
+  det.innerHTML = `<summary>הנתונים מאחורי ההודעה</summary><div class="detail-body">${html}</div>`;
+  return det;
+}
+
+async function agentTurn(agentId, userPrompt, label) {
+  const wrap = addThinking(agentId, label);
+  setAgentActive(agentId);
+  const t0 = Date.now();
+  try {
+    const raw = await llmCall({ system: AGENTS[agentId].system, user: userPrompt });
+    const data = parseJSON(raw);
+    S.calls++;
+    $('#callCount').textContent = S.calls + ' קריאות';
+    fillEvent(wrap, agentId, data, Date.now() - t0);
+    S.transcript.push({ agent: agentId, data, ms: Date.now() - t0 });
+    return data;
+  } catch (e) {
+    wrap.querySelector('.thinking').outerHTML = `<div class="err">⚠︎ ${esc(e.message || e)}</div>`;
+    wrap.querySelector('.evt-time').textContent = 'נכשל';
+    throw e;
+  } finally {
+    setAgentDone(agentId);
+    bumpStep();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  התקדמות                                                            */
+/* ------------------------------------------------------------------ */
+function setPhase(t) { $('#phaseLabel').textContent = t; }
+function setStepText(t) { $('#stepLabel').textContent = t; }
+function bumpStep() { S.step++; $('#barFill').style.width = Math.min(96, (S.step / Math.max(1, S.steps)) * 100) + '%'; }
+function setAgentActive(id) {
+  const p = document.querySelector(`.agent-pill[data-agent="${id}"]`);
+  if (p) { p.classList.add('active'); p.classList.remove('done'); }
+}
+function setAgentDone(id) {
+  const p = document.querySelector(`.agent-pill[data-agent="${id}"]`);
+  if (p) { p.classList.remove('active'); p.classList.add('done'); }
+}
+function buildAgentPills() {
+  const row = $('#agentsRow'); row.innerHTML = '';
+  AGENT_ORDER.forEach(id => {
+    const a = AGENTS[id];
+    const p = el('div', 'agent-pill', `<span class="dot"></span>${a.emoji} ${esc(a.name.split('—')[0].trim())}`);
+    p.dataset.agent = id; p.style.setProperty('--pill', a.color);
+    row.appendChild(p);
+  });
+}
+function startClock() {
+  S.t0 = Date.now();
+  S.timer = setInterval(() => {
+    const s = Math.floor((Date.now() - S.t0) / 1000);
+    $('#elapsed').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }, 500);
+}
+
+/* ------------------------------------------------------------------ */
+/*  לוח הרעיונות                                                       */
+/* ------------------------------------------------------------------ */
+function renderBoard() {
+  const b = $('#board'); b.innerHTML = '';
+  if (!S.ideas.length) { b.innerHTML = '<p class="muted small">עוד אין רעיונות.</p>'; return; }
+  S.ideas.forEach(idea => {
+    const v = S.verdicts[idea.id] || {};
+    const card = el('div', 'idea' + (v.status === 'dead' ? ' dead' : '') + (v.status === 'winner' ? ' winner' : ''));
+    let meta = '';
+    if (v.total != null) {
+      const cls = v.total >= 38 ? 'score-hi' : v.total >= 28 ? 'score-mid' : 'score-lo';
+      meta += `<span class="score-pill ${cls}">${v.total}/50</span>`;
+    }
+    if (v.status === 'dead') meta += '<span class="score-pill score-lo">נפסל</span>';
+    if (v.status === 'winner') meta += '<span class="score-pill score-hi">המנצח</span>';
+    if (v.flaws) meta += `<span class="score-pill">${v.flaws} פגמים</span>`;
+    card.innerHTML = `<div class="idea-title">${esc(idea.title)}</div><div class="idea-line">${esc(idea.one_liner)}</div><div class="idea-meta">${meta}</div>`;
+    b.appendChild(card);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  הריצה                                                              */
+/* ------------------------------------------------------------------ */
+async function runCouncil(brief) {
+  S.running = true; S.calls = 0; S.step = 0; S.transcript = []; S.ideas = []; S.verdicts = {}; S.final = null;
+  S.abort = { stop: false };
+  $('#feed').innerHTML = ''; $('#final').classList.add('hidden'); $('#final').innerHTML = '';
+  $('#followup').classList.add('hidden'); $('#exportBox').classList.add('hidden');
+  $('#run').classList.remove('hidden');
+  $('#startBtn').disabled = true; $('#stopBtn').classList.remove('hidden');
+  buildAgentPills(); startClock();
+
+  const per = Math.max(1, Math.ceil(brief.ideaCount / 3));
+  const n = brief.ideaCount;
+  S.steps = 3 + 1 + n + 1 + Math.min(3, n) * 3 + 2;
+  $('#barFill').style.width = '2%';
+
+  try {
+    /* ---------- שלב 1: הצעות ---------- */
+    setPhase('שלב 1 · שליפת רעיונות');
+    setStepText('שלושה סוכנים מציעים רעיונות מזוויות שונות');
+    const proposed = [];
+    for (const id of ['scout', 'pain', 'tech']) {
+      if (S.abort.stop) throw new Error('נעצר');
+      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות. כל רעיון חייב לעמוד בכללים שלך.`, 'מציע');
+      (d.ideas || []).forEach(i => proposed.push(Object.assign({ proposer: id }, i)));
+    }
+    if (!proposed.length) throw new Error('לא התקבלו רעיונות מהסוכנים');
+
+    /* ---------- שלב 2: איחוד ---------- */
+    setPhase('שלב 2 · איחוד וסינון ראשוני');
+    setStepText(`${proposed.length} רעיונות גולמיים → מסננים ל-${n}`);
+    const mod = await agentTurn('moderator',
+      `${briefText(brief)}\n\nאלה הרעיונות הגולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model, proposer: p.proposer })), null, 1)}\n\nאחד, סנן, ותן עד ${n} רעיונות עם מזהים i1, i2, i3...`, 'מאחד');
+
+    S.ideas = (mod.ideas || []).slice(0, n).map((i, k) => ({
+      id: 'i' + (k + 1), title: i.title, one_liner: i.one_liner, who: i.who,
+      how_it_works: i.how_it_works, business_model: i.business_model
+    }));
+    if (!S.ideas.length) throw new Error('המאחד לא החזיר רעיונות');
+    renderBoard();
+
+    /* ---------- שלב 3: ביקורת על כל רעיון ---------- */
+    setPhase('שלב 3 · ביקורת');
+    for (const idea of S.ideas) {
+      if (S.abort.stop) throw new Error('נעצר');
+      setStepText(`המבקרת בודקת: ${idea.title}`);
+      const d = await agentTurn('skeptic',
+        `${briefText(brief)}\n\nהרעיון לבדיקה:\n${ideasCompact([idea])}\n\nמצא את 3 הפגמים החזקים. היה ספציפי לרעיון הזה.`, 'תוקפת');
+      S.verdicts[idea.id] = { flaws: (d.flaws || []).length, flawData: d.flaws || [], killer: d.killer_question || '' };
+      renderBoard();
+    }
+
+    /* ---------- שלב 4: סינון שופט ---------- */
+    setPhase('שלב 4 · סינון');
+    setStepText('השופטת מסננת את החלשים');
+    const flawsAll = S.ideas.map(i => `[${i.id}] ${i.title}\nפגמים: ${(S.verdicts[i.id].flawData || []).map(f => `${f.title} (חומרה ${f.severity}${f.fatal_if_true ? ', קטלני' : ''})`).join(' | ')}`).join('\n\n');
+    const screen = await agentTurn('judge',
+      `${briefText(brief)}\n\nהרעיונות והביקורת:\n${ideasCompact(S.ideas)}\n\n${flawsAll}\n\nתן ציון ראשוני לכל רעיון ב-5 קריטריונים וקבע מי ממשיך (alive) ומי נפסל (dead). מי שממשיך: עד 3 הרעיונות החזקים ביותר.`, 'מסננת');
+    (screen.scores || []).forEach(s => {
+      const v = S.verdicts[s.id] || (S.verdicts[s.id] = {});
+      v.total = s.total; v.status = s.verdict === 'dead' ? 'dead' : 'alive'; v.screenReason = s.reason;
+    });
+    renderBoard();
+
+    const alive = S.ideas.filter(i => (S.verdicts[i.id] || {}).status === 'alive');
+    const shortlist = alive.length ? alive.slice(0, 3) : S.ideas.slice(0, 1);
+    if (!alive.length) {
+      S.ideas.slice(0, 1).forEach(i => { S.verdicts[i.id].status = 'alive'; });
+    }
+
+    /* ---------- שלב 5: הגנה, שוק והפצה ---------- */
+    setPhase('שלב 5 · הגנה וניתוח');
+    for (const idea of shortlist) {
+      if (S.abort.stop) throw new Error('נעצר');
+      const v = S.verdicts[idea.id];
+      setStepText(`מגנים על: ${idea.title}`);
+      const def = await agentTurn('defender',
+        `${briefText(brief)}\n\nהרעיון:\n${ideasCompact([idea])}\n\nהפגמים שמצאה המבקרת:\n${JSON.stringify(v.flawData, null, 1)}\n\nהגן על הרעיון מול כל פגם.`, 'מגן');
+      v.rebuttals = def.rebuttals || []; v.defVerdict = def.verdict; v.remainingRisk = def.remaining_risk || '';
+
+      setStepText(`בודקים שוק: ${idea.title}`);
+      const mk = await agentTurn('market',
+        `${briefText(brief)}\n\nהרעיון:\n${ideasCompact([idea])}\n\nהביקורת המרכזית: ${(v.flawData || []).map(f => f.title).join('; ')}\n\nנתח את השוק.`, 'מנתחת');
+      v.market = mk;
+
+      setStepText(`בודקים הפצה: ${idea.title}`);
+      const gt = await agentTurn('gtm',
+        `${briefText(brief)}\n\nהרעיון:\n${ideasCompact([idea])}\n\nשוק: ${mk.market_size || ''} | מתחרים: ${(mk.incumbents || []).join(', ')}\n\nאיך מגיעים ללקוחות הראשונים?`, 'מתכנן');
+      v.gtm = gt;
+    }
+
+    /* ---------- שלב 6: פסק דין ---------- */
+    setPhase('שלב 6 · פסק דין');
+    setStepText('השופטת מסכמת');
+    const full = shortlist.map(i => {
+      const v = S.verdicts[i.id];
+      return `[${i.id}] ${i.title}\n  במשפט: ${i.one_liner}\n  קהל: ${i.who}\n  איך: ${i.how_it_works}\n  מודל: ${i.business_model || '—'}\n  פגמים: ${(v.flawData || []).map(f => `${f.title} (${f.severity}/5${f.fatal_if_true ? ', קטלני' : ''})`).join('; ')}\n  הגנה: ${(v.rebuttals || []).map(r => `${r.flaw}: ${r.concede ? 'הודה — ' : 'הפריך — '}${r.response}`).join(' | ')}\n  סיכון שנשאר: ${v.remainingRisk || '—'}\n  שוק: ${v.market.market_size || ''} | משלם: ${v.market.who_pays || ''} | חפיר: ${v.market.moat || ''} | ציון שוק ${v.market.score_market}/10, חפיר ${v.market.score_moat}/10\n  הפצה: ${v.gtm.first_100 || ''} | מבחן: ${v.gtm.cheapest_test || ''} | ציון ${v.gtm.score_gtm}/10`;
+    }).join('\n\n');
+
+    let verdict = await agentTurn('judge',
+      `${briefText(brief)}\n\nסיכום הדיון על ${shortlist.length} הרעיונות ששרדו:\n\n${full}\n\nתן ציון 1-10 בחמישה קריטריונים לכל רעיון (סה"כ עד 50), בחר מנצח, ותגיד אם צריך סבב ביקורת נוסף על המנצח.`, 'פוסקת');
+
+    /* ---------- שלב 7: סבב ביקורת שני (אם השופטת דורשת) ---------- */
+    if (verdict.next_round_needed && !S.abort.stop) {
+      setPhase('שלב 7 · סבב ביקורת שני');
+      const w = S.ideas.find(i => i.id === verdict.winner_id) || shortlist[0];
+      const v = S.verdicts[w.id];
+      setStepText(`ביקורת שנייה על: ${w.title}`);
+      const sk2 = await agentTurn('skeptic',
+        `${briefText(brief)}\n\nהרעיון: ${ideasCompact([w])}\n\nכבר נאמרו הפגמים האלה: ${(v.flawData || []).map(f => f.title).join('; ')}\n\n${verdict.next_round_focus || 'מצא את הפגם הבא.'}\n\nאל תחזור על פגמים קיימים — חפש את מה שלא נבדק: תפעול, רגולציה, תלות בספק, עלות שירות, התנהגות לקוחות.`, 'תוקפת שוב');
+      v.flawData2 = sk2.flaws || [];
+      const def2 = await agentTurn('defender',
+        `${briefText(brief)}\n\nהרעיון: ${ideasCompact([w])}\n\nפגמים חדשים מהסבב השני:\n${JSON.stringify(sk2.flaws || [], null, 1)}\n\nהגן או הודה.`, 'מגן שוב');
+      v.rebuttals2 = def2.rebuttals || [];
+      setStepText('פסק דין סופי');
+      verdict = await agentTurn('judge',
+        `${briefText(brief)}\n\nהרעיון המוביל: ${ideasCompact([w])}\n\nסבב שני — פגמים חדשים: ${JSON.stringify(sk2.flaws || [], null, 1)}\nתגובת הסנגור: ${JSON.stringify(def2.rebuttals || [], null, 1)}\n\nפסק דין סופי על הרעיון הזה, כולל ציונים, ותוכנית אימות.`, 'פוסקת');
+    }
+
+    /* ---------- סיום ---------- */
+    S.final = { verdict, shortlist };
+    applyVerdict(verdict);
+    renderBoard();
+    renderFinal(verdict, shortlist);
+    $('#barFill').style.width = '100%';
+    setPhase('הדיון הסתיים');
+    setStepText(`${S.calls} קריאות מודל · ${S.ideas.length} רעיונות · ${shortlist.length} שרדו לסוף`);
+    $('#followup').classList.remove('hidden');
+    $('#exportBox').classList.remove('hidden');
+  } catch (e) {
+    setPhase(e.message === 'נעצר' ? 'נעצר' : 'הדיון נקטע');
+    setStepText(e.message === 'נעצר' ? 'עצרת את הדיון' : ('שגיאה: ' + (e.message || e)));
+    if (e.message !== 'נעצר') {
+      const w = el('div', 'evt'); w.innerHTML = `<div class="err">⚠︎ הדיון נעצר: ${esc(e.message || e)}<br><span class="muted small">אפשר ללחוץ "התחל דיון" שוב. אם זו שגיאת מפתח — בדוק אותו בהגדרות.</span></div>`;
+      $('#feed').appendChild(w);
+    }
+  } finally {
+    S.running = false;
+    clearInterval(S.timer);
+    $('#startBtn').disabled = false;
+    $('#stopBtn').classList.add('hidden');
+  }
+}
+
+function applyVerdict(v) {
+  (v.scores || []).forEach(s => {
+    const st = S.verdicts[s.id] || (S.verdicts[s.id] = {});
+    st.total = s.total; st.breakdown = s; st.reason = s.reason;
+    st.status = (s.verdict === 'dead') ? 'dead' : (s.id === v.winner_id ? 'winner' : 'alive');
+  });
+  if (v.winner_id && S.verdicts[v.winner_id] && S.verdicts[v.winner_id].status !== 'dead') S.verdicts[v.winner_id].status = 'winner';
+}
+
+/* ------------------------------------------------------------------ */
+/*  מסך התוצאה                                                         */
+/* ------------------------------------------------------------------ */
+function renderFinal(v, shortlist) {
+  const win = S.ideas.find(i => i.id === v.winner_id) || shortlist[0];
+  const scores = (v.scores || []).slice().sort((a, b) => (b.total || 0) - (a.total || 0));
+  const box = $('#final');
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="final-hero">
+      <div class="kicker">הרעיון המנצח</div>
+      <h2>${esc(win ? win.title : '—')}</h2>
+      <p class="why">${esc(win ? win.one_liner : '')}</p>
+      <p class="why"><b>למה זה ניצח:</b> ${esc(v.winner_why || '')}</p>
+      <p class="muted small">${esc(v.says || '')}</p>
+    </div>
+    <div class="grid-2">
+      <div class="panel">
+        <h3>טבלת הציונים</h3>
+        ${scores.map((s, k) => {
+          const idea = S.ideas.find(i => i.id === s.id);
+          return `<div class="rank-row"><div class="rank-num">${k + 1}</div><div class="rank-title">${esc(idea ? idea.title : s.id)}<br><span class="muted small">${esc(s.reason || '')}</span></div><div class="rank-score">${Number(s.total) || 0}</div></div>`;
+        }).join('') || '<p class="muted small">אין ציונים</p>'}
+      </div>
+      <div class="panel">
+        <h3>תוכנית אימות לשבוע הקרוב</h3>
+        <ol>${(v.validation_plan || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>לא ניתנה תוכנית</li>'}</ol>
+      </div>
+      <div class="panel">
+        <h3>הסיכון הגדול</h3>
+        <p>${esc(v.biggest_risk || (S.verdicts[win && win.id] || {}).remainingRisk || '—')}</p>
+        <h3 style="margin-top:14px">מי משלם</h3>
+        <p>${esc(v.who_pays || ((S.verdicts[win && win.id] || {}).market || {}).who_pays || '—')}</p>
+      </div>
+      <div class="panel">
+        <h3>מה עוד לא סגור</h3>
+        <p>${esc(v.next_round_focus || '—')}</p>
+        <h3 style="margin-top:14px">צעד ראשון</h3>
+        <p>${esc(((S.verdicts[win && win.id] || {}).gtm || {}).cheapest_test || '—')}</p>
+      </div>
+    </div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ------------------------------------------------------------------ */
+/*  שאלות המשך                                                         */
+/* ------------------------------------------------------------------ */
+async function askCouncil(q) {
+  const box = $('#askAnswers');
+  const btn = $('#askBtn'); btn.disabled = true;
+  const ctx = S.final ? buildContextForFollowup() : '';
+  const picks = pickAgents(q);
+  for (const id of picks) {
+    const wrap = addThinkingTo(box, id);
+    setAgentActive(id);
+    try {
+      const d = await agentTurnInline(id, `השאלה של האדם: ${q}\n\nהדיון שהיה:\n${ctx}\n\nענה בקצרה, מתוך הדיון. אם חסר לך מידע — תגיד מה צריך לבדוק.`, wrap);
+      S.calls++; $('#callCount').textContent = S.calls + ' קריאות';
+    } catch (e) {
+      wrap.querySelector('.thinking').outerHTML = `<div class="err">⚠︎ ${esc(e.message || e)}</div>`;
+    } finally { setAgentDone(id); }
+  }
+  btn.disabled = false;
+}
+
+function pickAgents(q) {
+  const t = q.toLowerCase();
+  if (/מתחר|שוק|גודל|משלם|כספ|מחיר/.test(t)) return ['market', 'judge'];
+  if (/הפצה|לקוחות|שיווק|מגיע|ערוץ/.test(t)) return ['gtm', 'judge'];
+  if (/פגם|סיכון|למה ייכשל|בעיה|מת/.test(t)) return ['skeptic', 'defender'];
+  if (/טכנולוג|לבנות|קשה|אפשר/.test(t)) return ['tech', 'judge'];
+  return ['judge', 'market'];
+}
+
+function buildContextForFollowup() {
+  const parts = S.ideas.map(i => {
+    const v = S.verdicts[i.id] || {};
+    return `[${i.id}] ${i.title} — ${i.one_liner} (ציון ${v.total != null ? v.total + '/50' : '—'}, ${v.status === 'dead' ? 'נפסל' : v.status === 'winner' ? 'מנצח' : 'ממשיך'})`;
+  });
+  const w = S.final && S.final.verdict ? S.final.verdict : {};
+  return parts.join('\n') + `\nמנצח: ${w.winner_id || '—'} | למה: ${w.winner_why || ''} | סיכון: ${w.biggest_risk || ''}`;
+}
+
+function addThinkingTo(container, agentId) {
+  const a = AGENTS[agentId];
+  const wrap = el('div', 'evt');
+  wrap.style.setProperty('--evt', a.color);
+  wrap.innerHTML = `<div class="evt-head"><div class="avatar">${a.emoji}</div><div><div class="evt-name">${esc(a.name)}</div><div class="evt-role">${esc(a.role)}</div></div></div><div class="thinking"><span class="spinner"></span><span>חושב…</span></div>`;
+  container.appendChild(wrap);
+  return wrap;
+}
+
+async function agentTurnInline(agentId, userPrompt, wrap) {
+  const t0 = Date.now();
+  const raw = await llmCall({ system: AGENTS[agentId].system, user: userPrompt, maxTokens: 900 });
+  const data = parseJSON(raw);
+  fillEvent(wrap, agentId, data, Date.now() - t0);
+  return data;
+}
+
+/* ------------------------------------------------------------------ */
+/*  ייצוא                                                              */
+/* ------------------------------------------------------------------ */
+function exportMarkdown() {
+  const lines = ['# מועצת הרעיונות — פרוטוקול דיון', ''];
+  if (S.brief) lines.push('**בריף:** ' + (S.brief.theme || 'פתוח'), '');
+  lines.push('## הרעיונות', '');
+  S.ideas.forEach(i => {
+    const v = S.verdicts[i.id] || {};
+    lines.push(`### ${i.title} ${v.total != null ? `(${v.total}/50)` : ''}`);
+    lines.push(i.one_liner, '', `- קהל: ${i.who}`, `- איך עובד: ${i.how_it_works}`, `- מודל: ${i.business_model || '—'}`, '');
+    if (v.flawData && v.flawData.length) {
+      lines.push('**פגמים:**');
+      v.flawData.forEach(f => lines.push(`- ${f.title} (חומרה ${f.severity}/5): ${f.detail}`));
+      lines.push('');
+    }
+  });
+  lines.push('## הדיון', '');
+  S.transcript.forEach(t => {
+    const a = AGENTS[t.agent];
+    lines.push(`**${a.name}** (${(t.ms / 1000).toFixed(1)}s): ${t.data.says || ''}`, '');
+  });
+  if (S.final && S.final.verdict) {
+    const v = S.final.verdict;
+    lines.push('## פסק דין', '', `**מנצח:** ${v.winner_id} — ${v.winner_why || ''}`, '', '**תוכנית אימות:**');
+    (v.validation_plan || []).forEach((x, i) => lines.push(`${i + 1}. ${x}`));
+    lines.push('', `**סיכון גדול:** ${v.biggest_risk || ''}`);
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'idea-council.md';
+  a.click();
+}
+
+/* ------------------------------------------------------------------ */
+/*  אתחול                                                              */
+/* ------------------------------------------------------------------ */
+function refreshEngineChip() {
+  const chip = $('#engineChip');
+  const names = { server: 'מנוע: שרת (מוכן)', groq: 'מנוע: Groq', gemini: 'מנוע: Gemini', slow: 'מנוע: ציבורי (איטי)', none: 'אין מפתח' };
+  chip.textContent = names[S.mode] || 'לא ידוע';
+  chip.className = 'chip ' + (S.mode === 'none' ? 'chip-warn' : 'chip-ok');
+  $('#engineInfo').textContent = S.mode === 'none'
+    ? 'אין מנוע מוגדר — הוסף מפתח בהגדרות או בכרטיס ההתחלה.'
+    : `מנוע פעיל: ${names[S.mode]} · מודל: ${S.model || 'ברירת מחדל'}`;
+  $('#setup').classList.toggle('hidden', S.mode !== 'none');
+}
+
+function buildModelSelect() {
+  const sel = $('#modelSel');
+  const list = S.mode === 'gemini' ? GEMINI_MODELS : GROQ_MODELS;
+  sel.innerHTML = list.map(m => `<option value="${m}">${m}</option>`).join('');
+  if (S.model) sel.value = S.model;
+}
+
+async function boot() {
+  await detectEngine();
+  refreshEngineChip();
+  buildModelSelect();
+  $('#providerSel').value = CFG.provider;
+  $('#keyGroq').value = CFG.groqKey ? '••••••••' : '';
+  $('#keyGemini').value = CFG.geminiKey ? '••••••••' : '';
+}
+
+/* ---------- אירועים ---------- */
+document.querySelectorAll('[data-save]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const p = btn.dataset.save;
+    const inp = p === 'groq' ? $('#keyGroq') : $('#keyGemini');
+    const val = inp.value.trim();
+    if (!val || val.startsWith('••')) { inp.focus(); return; }
+    if (p === 'groq') CFG.groqKey = val; else CFG.geminiKey = val;
+    CFG.provider = p; CFG.model = '';
+    saveCfg();
+    await boot();
+    if (S.mode !== 'none') { $('#setup').classList.add('hidden'); }
+  });
+});
+
+$('#clearKey').addEventListener('click', () => {
+  CFG.groqKey = ''; CFG.geminiKey = ''; CFG.provider = 'auto'; saveCfg(); boot();
+});
+
+$('#settingsBtn').addEventListener('click', () => { $('#modal').classList.remove('hidden'); buildModelSelect(); });
+$('#modalClose').addEventListener('click', () => $('#modal').classList.add('hidden'));
+$('#modalSave').addEventListener('click', async () => {
+  CFG.provider = $('#providerSel').value;
+  CFG.model = $('#modelSel').value;
+  const k = $('#keyInput').value.trim();
+  if (k) { if (CFG.provider === 'gemini') CFG.geminiKey = k; else if (CFG.provider === 'groq') CFG.groqKey = k; else CFG.groqKey = k; }
+  saveCfg();
+  $('#keyInput').value = '';
+  $('#modal').classList.add('hidden');
+  await boot();
+});
+
+$('#startBtn').addEventListener('click', async () => {
+  if (S.running) return;
+  if (S.mode === 'none') {
+    CFG.slow = true; S.mode = 'slow'; S.model = 'openai';
+    refreshEngineChip();
+  }
+  const brief = {
+    theme: $('#theme').value.trim(),
+    constraints: $('#constraints').value,
+    market: $('#market').value,
+    ideaCount: Number($('#ideaCount').value),
+    risk: $('#risk').value
+  };
+  S.brief = brief;
+  await runCouncil(brief);
+});
+
+$('#stopBtn').addEventListener('click', () => { if (S.abort) S.abort.stop = true; });
+
+$('#askBtn').addEventListener('click', () => {
+  const q = $('#askInput').value.trim();
+  if (!q) return;
+  $('#askInput').value = '';
+  askCouncil(q);
+});
+$('#askInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#askBtn').click(); });
+
+$('#exportMd').addEventListener('click', exportMarkdown);
+$('#newRun').addEventListener('click', () => {
+  $('#final').classList.add('hidden'); $('#run').classList.add('hidden');
+  $('#followup').classList.add('hidden'); $('#exportBox').classList.add('hidden');
+  $('#feed').innerHTML = ''; $('#board').innerHTML = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+boot();
+
+</script>
+</body>
+</html>
