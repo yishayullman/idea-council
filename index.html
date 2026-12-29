@@ -292,12 +292,6 @@ pre.code{
         <input id="keyGroq" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
         <button class="btn btn-primary" data-save="groq">שמור מפתח Groq</button>
       </div>
-      <div class="setup-opt" data-provider="gemini">
-        <h3>Google Gemini <span class="badge badge-free">חינם</span></h3>
-        <p>נכנסים ל־<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, יוצרים מפתח, מעתיקים לכאן.</p>
-        <input id="keyGemini" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
-        <button class="btn btn-primary" data-save="gemini">שמור מפתח Gemini</button>
-      </div>
     </div>
     <p class="muted small">יש כבר מפתח שמור? <button id="clearKey" class="linkbtn">מחק מפתח מהדפדפן</button></p>
   </section>
@@ -432,7 +426,6 @@ pre.code{
       <select id="providerSel">
         <option value="auto">אוטומטי (השרת קודם)</option>
         <option value="groq">Groq (מפתח שלי)</option>
-        <option value="gemini">Gemini (מפתח שלי)</option>
       </select>
     </div>
     <div class="field">
@@ -443,15 +436,7 @@ pre.code{
       <span>מפתח Groq (גיבוי או החלפה)</span>
       <input id="keyGroq2" type="password" placeholder="gsk_…" autocomplete="off">
     </div>
-    <div class="field">
-      <span>מפתח Gemini</span>
-      <input id="keyGemini2" type="password" placeholder="AIza…" autocomplete="off">
-    </div>
-    <div class="field">
-      <span>מפתח OpenRouter</span>
-      <input id="keyOpenRouter2" type="password" placeholder="sk-or-…" autocomplete="off">
-    </div>
-    <p class="muted small">אפשר לחבר כמה מנועים במקביל. כשמכסה של אחד נגמרת, הדיון עובר אוטומטית לבא בתור.</p>
+    <p class="muted small">כשמכסה של Groq נגמרת, הדיון ממתין או ממשיך במנוע הציבורי האיטי, בלי לאבד את מה שכבר נאמר.</p>
     <div class="modal-actions">
       <button id="modalSave" class="btn btn-primary">שמור</button>
       <button id="modalClose" class="btn btn-ghost">סגור</button>
@@ -738,7 +723,7 @@ function providerAvailable(id) {
 
 function providerChain() {
   const want = CFG.provider && CFG.provider !== 'auto' ? [CFG.provider] : [];
-  const auto = ['server', 'gemini', 'openrouter', 'groq', 'slow'];
+  const auto = ['server', 'groq', 'slow'];
   const list = want.concat(auto).filter((id, i, arr) => arr.indexOf(id) === i);
   return list.filter(id => providerAvailable(id) && !DEAD.has(id));
 }
