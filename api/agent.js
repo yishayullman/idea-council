@@ -23,12 +23,12 @@ module.exports = async function handler(req, res) {
       method: 'POST',
       signal: controller.signal,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({
+      body: JSON.stringify(Object.assign({
         model,
         messages,
         temperature: typeof body.temperature === 'number' ? body.temperature : 0.85,
-        max_tokens: body.max_tokens || 1500
-      })
+        max_tokens: body.max_tokens || 2000
+      }, body.json === false ? {} : { response_format: { type: 'json_object' } }))
     });
     const text = await r.text();
     let j = {};
