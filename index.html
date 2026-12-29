@@ -650,7 +650,7 @@ async function detectEngine() {
   S.mode = 'none';
 }
 
-async function llmCall({ system, user, temperature = 0.85, maxTokens = 1500 }) {
+async function llmCall({ system, user, temperature = 0.85, maxTokens = 2200 }) {
   const payload = { system, user, temperature, max_tokens: maxTokens, model: S.model };
   let lastErr;
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -727,13 +727,41 @@ async function callSlow(p) {
 /* ------------------------------------------------------------------ */
 /*  פרסור JSON חסין                                                    */
 /* ------------------------------------------------------------------ */
+function repairJSON(t) {
+  let out = '', stack = [], inStr = false, esc = false;
+  for (const ch of t) {
+    if (inStr) {
+      out += ch;
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; out += ch; continue; }
+    if (ch === '{' || ch === '[') { stack.push(ch); out += ch; continue; }
+    if (ch === '}' || ch === ']') { stack.pop(); out += ch; continue; }
+    out += ch;
+  }
+  if (inStr) out += '"';
+  out = out.replace(/,\s*$/, '');
+  while (stack.length) out += stack.pop() === '{' ? '}' : ']';
+  return out;
+}
+
 function parseJSON(text) {
   if (!text) throw new Error('תשובה ריקה מהמודל');
-  let t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```$/,'').trim();
-  const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a === -1 || b === -1) throw new Error('לא התקבל JSON');
-  t = t.slice(a, b + 1);
-  const tries = [t, t.replace(/,\s*([}\]])/g, '$1'), t.replace(/[\u201c\u201d]/g, '"').replace(/,\s*([}\]])/g, '$1')];
+  let t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```$/g, '').trim();
+  const a = t.indexOf('{');
+  if (a === -1) throw new Error('לא התקבל JSON');
+  const b = t.lastIndexOf('}');
+  const base = b > a ? t.slice(a, b + 1) : t.slice(a);
+  const tries = [
+    base,
+    base.replace(/,\s*([}\]])/g, '$1'),
+    base.replace(/[\u201c\u201d]/g, '"').replace(/,\s*([}\]])/g, '$1'),
+    repairJSON(base),
+    repairJSON(base).replace(/,\s*([}\]])/g, '$1')
+  ];
   for (const c of tries) { try { return JSON.parse(c); } catch (e) { /* הלאה */ } }
   throw new Error('JSON לא תקין מהמודל');
 }
@@ -822,8 +850,18 @@ async function agentTurn(agentId, userPrompt, label) {
   setAgentActive(agentId);
   const t0 = Date.now();
   try {
-    const raw = await llmCall({ system: AGENTS[agentId].system, user: userPrompt });
-    const data = parseJSON(raw);
+    let raw = await llmCall({ system: AGENTS[agentId].system, user: userPrompt });
+    let data;
+    try {
+      data = parseJSON(raw);
+    } catch (e1) {
+      raw = await llmCall({
+        system: AGENTS[agentId].system,
+        user: userPrompt + '\n\nהתשובה הקודמת שלך לא הייתה JSON תקין או שנקטעה. החזר עכשיו JSON תקין ושלם בלבד, בלי טקסט מסביב, קצר יותר.',
+        maxTokens: 2600
+      });
+      data = parseJSON(raw);
+    }
     S.calls++;
     $('#callCount').textContent = S.calls + ' קריאות';
     fillEvent(wrap, agentId, data, Date.now() - t0);
