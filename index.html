@@ -340,6 +340,12 @@ pre.code{
         </select>
       </label>
       <label class="field">
+        <span>מנוע ה-AI</span>
+        <select id="engineSel">
+          <option value="auto">אוטומטי</option>
+        </select>
+      </label>
+      <label class="field">
         <span>עומק הדיון</span>
         <select id="depth">
           <option value="deep" selected>עמוק — ביקורת ממושכת (10–20 דק׳)</option>
@@ -637,7 +643,7 @@ const CRITERIA = [
 
 const LSKEY = 'council.v1';
 const CFG = Object.assign(
-  { provider: 'auto', model: '', groqKey: '', geminiKey: '', slow: false },
+  { provider: 'auto', model: '', groqKey: '', geminiKey: '', openrouterKey: '', slow: false },
   JSON.parse(localStorage.getItem(LSKEY) || '{}')
 );
 function saveCfg() { localStorage.setItem(LSKEY, JSON.stringify(CFG)); }
@@ -694,58 +700,135 @@ function hebrewError(e) {
   return 'שגיאה זמנית במודל. נסה שוב בעוד רגע.';
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  ספקי מודל: בחירה ידנית + מעבר אוטומטי כשמכסה נגמרת                  */
+/* ------------------------------------------------------------------ */
+const PROVIDERS = {
+  server: { label: 'Groq (שרת)', need: null, call: callServer },
+  groq: { label: 'Groq (מפתח שלי)', need: 'groqKey', call: callGroq },
+  gemini: { label: 'Gemini', need: 'geminiKey', call: callGemini },
+  openrouter: { label: 'OpenRouter', need: 'openrouterKey', call: callOpenRouter },
+  slow: { label: 'מודל ציבורי (איטי)', need: null, call: callSlow }
+};
+const DEAD = new Set();
+const MODEL_BY_PROVIDER = {
+  server: 'openai/gpt-oss-120b',
+  groq: 'openai/gpt-oss-120b',
+  gemini: 'gemini-2.5-flash',
+  openrouter: 'meta-llama/llama-3.3-70b-instruct:free',
+  slow: 'openai'
+};
+
+function providerAvailable(id) {
+  const p = PROVIDERS[id];
+  if (!p) return false;
+  if (p.need && !CFG[p.need]) return false;
+  return true;
+}
+
+function providerChain() {
+  const want = CFG.provider && CFG.provider !== 'auto' ? [CFG.provider] : [];
+  const auto = ['server', 'gemini', 'openrouter', 'groq', 'slow'];
+  const list = want.concat(auto).filter((id, i, arr) => arr.indexOf(id) === i);
+  return list.filter(id => providerAvailable(id) && !DEAD.has(id));
+}
+
+function noteSwitch(fromId, toId, reason) {
+  const line = el('div', 'evt');
+  line.innerHTML = `<div class="evt-says" style="color:#ffce8f">⚡ ${esc(PROVIDERS[fromId] ? PROVIDERS[fromId].label : fromId)} — ${esc(reason)}${toId ? ' עובר ל' + esc(PROVIDERS[toId].label) : ''}</div>`;
+  const feed = document.querySelector('#feed');
+  if (feed) feed.appendChild(line);
+}
+
 /* ------------------------------------------------------------------ */
 /*  שכבת המודל                                                         */
 /* ------------------------------------------------------------------ */
 
+let SERVER_OK = false;
+
 async function detectEngine() {
-  // 1) שרת (Vercel function עם מפתח בסביבה)
+  SERVER_OK = false;
   try {
     const r = await fetch('/api/health', { cache: 'no-store' });
     if (r.ok) {
       const j = await r.json();
-      if (j && j.key) { S.mode = 'server'; S.model = j.model || GROQ_MODELS[0]; return; }
+      if (j && j.key) { SERVER_OK = true; S.model = j.model || GROQ_MODELS[0]; }
     }
   } catch (e) { /* אין שרת — אתר סטטי */ }
 
-  if (CFG.provider === 'gemini' || (!CFG.groqKey && CFG.geminiKey)) {
-    if (CFG.geminiKey) { S.mode = 'gemini'; S.model = CFG.model || GEMINI_MODELS[0]; return; }
-  }
-  if (CFG.groqKey) { S.mode = 'groq'; S.model = CFG.model || GROQ_MODELS[0]; return; }
-  if (CFG.geminiKey) { S.mode = 'gemini'; S.model = CFG.model || GEMINI_MODELS[0]; return; }
-  S.mode = 'none';
+  if (!SERVER_OK) { DEAD.add('server'); } else { DEAD.delete('server'); }
+  if (!CFG.groqKey) DEAD.add('groq'); else DEAD.delete('groq');
+  if (!CFG.geminiKey) DEAD.add('gemini'); else DEAD.delete('gemini');
+  if (!CFG.openrouterKey) DEAD.add('openrouter'); else DEAD.delete('openrouter');
+
+  const chain = providerChain();
+  S.chain = chain;
+  S.provider = chain[0] || null;
+  S.mode = chain[0] || 'none';
+  if (!S.model) S.model = MODEL_BY_PROVIDER[S.mode] || GROQ_MODELS[0];
 }
 
-async function llmCall({ system, user, temperature = 0.85, maxTokens = 2200 }) {
-  const est = estTokens(system) + estTokens(user) + maxTokens;
+async function callWithRetries(pid, p) {
+  const prov = PROVIDERS[pid];
+  if (!prov) throw new Error('no provider');
+  const est = estTokens(p.system) + estTokens(p.user) + p.maxTokens;
   await gateWait(est);
-  const payload = { system, user, temperature, max_tokens: maxTokens, model: S.model };
-  let lastErr, rateTries = 0;
-  for (let attempt = 0; attempt < 14; attempt++) {
+  const payload = { system: p.system, user: p.user, temperature: p.temperature, max_tokens: p.maxTokens, model: MODEL_BY_PROVIDER[pid] || S.model };
+  let tries = 0;
+  for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      if (S.mode === 'server') return await callServer(payload);
-      if (S.mode === 'groq') return await callGroq(payload);
-      if (S.mode === 'gemini') return await callGemini(payload);
-      if (S.mode === 'slow') return await callSlow(payload);
-      throw new Error('no engine');
+      return await prov.call(payload);
     } catch (e) {
-      lastErr = e;
       const msg = String((e && e.message) || e);
       if (/rate|429|limit|quota|tokens per minute|tpm/i.test(msg)) {
-        rateTries++;
-        if (rateTries > 9) throw new Error('rate');
+        tries++;
+        if (tries > 2) throw e;
         const m = msg.match(/try again in ([0-9.]+)\s*s/i);
-        let waitMs = m ? (parseFloat(m[1]) + 5) * 1000 : 25000;
-        waitMs = Math.min(Math.max(waitMs, 8000), 70000);
+        let waitMs = m ? (parseFloat(m[1]) + 5) * 1000 : 20000;
+        waitMs = Math.min(Math.max(waitMs, 6000), 60000);
         await countdown(waitMs, 'מכסת המודל החינמית התמלאה — ממתין');
-        payload.max_tokens = Math.max(500, Math.round(payload.max_tokens * 0.7));
+        payload.max_tokens = Math.max(500, Math.round(payload.max_tokens * 0.75));
         continue;
       }
       if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
       throw e;
     }
   }
+}
+
+async function llmCall({ system, user, temperature = 0.85, maxTokens = 2200 }) {
+  const chain = providerChain();
+  if (!chain.length) throw new Error('no engine');
+  let lastErr;
+  for (let i = 0; i < chain.length; i++) {
+    const pid = chain[i];
+    try {
+      const out = await callWithRetries(pid, { system, user, temperature, maxTokens });
+      S.provider = pid;
+      return out;
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      if (!/rate|429|limit|quota|tokens per minute|tpm/i.test(msg)) throw e;
+      lastErr = e;
+      DEAD.add(pid);
+      const next = chain.slice(i + 1).find(x => !DEAD.has(x));
+      noteSwitch(pid, next, 'המכסה נגמרה');
+      refreshEngineChip();
+    }
+  }
   throw lastErr || new Error('rate');
+}
+
+async function callOpenRouter(p) {
+  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + CFG.openrouterKey },
+    body: JSON.stringify({ model: p.model && p.model.includes('/') ? p.model : 'meta-llama/llama-3.3-70b-instruct:free', temperature: p.temperature, max_tokens: p.max_tokens, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error((j.error && (j.error.message || j.error)) || ('OpenRouter ' + r.status)); e.retryAfter = 0; throw e; }
+  return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
 }
 
 async function callServer(p) {
@@ -1609,20 +1692,39 @@ function exportMarkdown() {
 /* ------------------------------------------------------------------ */
 function refreshEngineChip() {
   const chip = $('#engineChip');
-  const names = { server: 'מנוע: שרת (מוכן)', groq: 'מנוע: Groq', gemini: 'מנוע: Gemini', slow: 'מנוע: ציבורי (איטי)', none: 'אין מפתח' };
-  chip.textContent = names[S.mode] || 'לא ידוע';
-  chip.className = 'chip ' + (S.mode === 'none' ? 'chip-warn' : 'chip-ok');
-  $('#engineInfo').textContent = S.mode === 'none'
-    ? 'אין מנוע מוגדר — הוסף מפתח בהגדרות או בכרטיס ההתחלה.'
-    : `מנוע פעיל: ${names[S.mode]} · מודל: ${S.model || 'ברירת מחדל'}`;
-  $('#setup').classList.toggle('hidden', S.mode !== 'none');
+  const chain = providerChain();
+  const active = chain[0];
+  chip.textContent = active ? ('מנוע: ' + PROVIDERS[active].label) : 'אין מנוע';
+  chip.className = 'chip ' + (active ? 'chip-ok' : 'chip-warn');
+  const rest = chain.slice(1).map(id => PROVIDERS[id].label);
+  $('#engineInfo').textContent = active
+    ? `מנוע פעיל: ${PROVIDERS[active].label} · מודל: ${MODEL_BY_PROVIDER[active] || S.model}${rest.length ? ' · גיבוי אוטומטי: ' + rest.join(' → ') : ''}`
+    : 'אין מנוע מוגדר — הוסף מפתח בהגדרות או בכרטיס ההתחלה.';
+  $('#setup').classList.toggle('hidden', !!active && active !== 'slow');
+  const eng = $('#engineSel');
+  if (eng) {
+    eng.innerHTML = '<option value="auto">אוטומטי — עובר לבד כשנגמרת מכסה</option>' +
+      Object.keys(PROVIDERS).filter(providerAvailable).map(id => `<option value="${id}">${PROVIDERS[id].label}</option>`).join('');
+    eng.value = CFG.provider || 'auto';
+  }
+  const sel = $('#providerSel');
+  if (sel) {
+    sel.innerHTML = '<option value="auto">אוטומטי — עובר לבד כשנגמרת מכסה</option>' +
+      Object.keys(PROVIDERS).filter(providerAvailable).map(id => `<option value="${id}">${PROVIDERS[id].label}</option>`).join('');
+    sel.value = CFG.provider || 'auto';
+  }
 }
 
 function buildModelSelect() {
   const sel = $('#modelSel');
-  const list = S.mode === 'gemini' ? GEMINI_MODELS : GROQ_MODELS;
+  if (!sel) return;
+  const byProvider = {
+    server: GROQ_MODELS, groq: GROQ_MODELS, gemini: GEMINI_MODELS,
+    openrouter: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemini-2.0-flash-exp:free', 'deepseek/deepseek-chat-v3-0324:free'],
+    slow: ['openai']
+  };
+  const list = byProvider[S.mode] || GROQ_MODELS;
   sel.innerHTML = list.map(m => `<option value="${m}">${m}</option>`).join('');
-  if (S.model) sel.value = S.model;
 }
 
 async function boot() {
@@ -1638,10 +1740,10 @@ async function boot() {
 document.querySelectorAll('[data-save]').forEach(btn => {
   btn.addEventListener('click', async () => {
     const p = btn.dataset.save;
-    const inp = p === 'groq' ? $('#keyGroq') : $('#keyGemini');
+    const inp = p === 'groq' ? $('#keyGroq') : p === 'gemini' ? $('#keyGemini') : $('#keyOpenRouter');
     const val = inp.value.trim();
     if (!val || val.startsWith('••')) { inp.focus(); return; }
-    if (p === 'groq') CFG.groqKey = val; else CFG.geminiKey = val;
+    if (p === 'groq') CFG.groqKey = val; else if (p === 'gemini') CFG.geminiKey = val; else CFG.openrouterKey = val;
     CFG.provider = p; CFG.model = '';
     saveCfg();
     await boot();
@@ -1649,8 +1751,18 @@ document.querySelectorAll('[data-save]').forEach(btn => {
   });
 });
 
+document.addEventListener('change', async (ev) => {
+  if (ev.target && ev.target.id === 'engineSel') {
+    CFG.provider = ev.target.value;
+    saveCfg();
+    DEAD.clear();
+    await detectEngine();
+    refreshEngineChip();
+  }
+});
+
 $('#clearKey').addEventListener('click', () => {
-  CFG.groqKey = ''; CFG.geminiKey = ''; CFG.provider = 'auto'; saveCfg(); boot();
+  CFG.groqKey = ''; CFG.geminiKey = ''; CFG.openrouterKey = ''; CFG.provider = 'auto'; saveCfg(); boot();
 });
 
 $('#settingsBtn').addEventListener('click', () => { $('#modal').classList.remove('hidden'); buildModelSelect(); });
@@ -1659,7 +1771,7 @@ $('#modalSave').addEventListener('click', async () => {
   CFG.provider = $('#providerSel').value;
   CFG.model = $('#modelSel').value;
   const k = $('#keyInput').value.trim();
-  if (k) { if (CFG.provider === 'gemini') CFG.geminiKey = k; else if (CFG.provider === 'groq') CFG.groqKey = k; else CFG.groqKey = k; }
+  if (k) { const pv = CFG.provider; if (pv === 'gemini') CFG.geminiKey = k; else if (pv === 'openrouter') CFG.openrouterKey = k; else CFG.groqKey = k; }
   saveCfg();
   $('#keyInput').value = '';
   $('#modal').classList.add('hidden');
@@ -1668,10 +1780,9 @@ $('#modalSave').addEventListener('click', async () => {
 
 $('#startBtn').addEventListener('click', async () => {
   if (S.running) return;
-  if (S.mode === 'none') {
-    CFG.slow = true; S.mode = 'slow'; S.model = 'openai';
-    refreshEngineChip();
-  }
+  DEAD.delete('slow');
+  await detectEngine();
+  refreshEngineChip();
   const brief = {
     theme: $('#theme').value.trim(),
     constraints: $('#constraints').value,
