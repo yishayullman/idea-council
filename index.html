@@ -249,6 +249,17 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 }
 .evt-time{margin-right:8px}
 
+/* ---------- dev mode ---------- */
+.dev-cta{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px 0 4px;text-align:center}
+.dev-head{border-color:rgba(108,140,255,.4);margin-bottom:14px}
+.dev-head .kicker{font-size:.76rem;color:#b9c8ff;font-weight:700;letter-spacing:.06em;margin-bottom:6px}
+pre.code{
+  margin:10px 0 0;padding:12px;border-radius:10px;background:#0a0d14;border:1px solid var(--line2);
+  color:#c9d6f5;font-size:.78rem;line-height:1.5;overflow-x:auto;direction:ltr;text-align:left;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;
+}
+.dev-foot{display:flex;justify-content:center;margin-top:6px}
+
 </style>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
 </head>
@@ -376,6 +387,9 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 
   <!-- ============ FINAL ============ -->
   <section id="final" class="hidden"></section>
+
+  <!-- ============ DEV MODE ============ -->
+  <section id="dev" class="hidden"></section>
 
   <!-- ============ FOLLOW-UP ============ -->
   <section id="followup" class="card hidden">
@@ -626,7 +640,7 @@ const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
 const S = {
   running: false, abort: null, calls: 0, t0: 0, timer: null,
-  brief: null, ideas: [], verdicts: {}, transcript: [], final: null,
+  brief: null, ideas: [], verdicts: {}, transcript: [], final: null, dev: [], devRunning: false,
   mode: 'none', model: '', steps: 0, step: 0
 };
 
@@ -854,6 +868,7 @@ function buildDetail(agentId, d) {
       return `<li><b>${esc(idea ? idea.title : s.id)}</b> — ${Number(s.total) || 0}/50 <span class="tag-mini ${s.verdict === 'dead' ? 'tag-kill' : 'tag-alive'}">${s.verdict === 'dead' ? 'נפסל' : 'ממשיך'}</span><br>${esc(s.reason || '')}</li>`;
     }).join('') + '</ul>';
   }
+  if (d.code) html += `<pre class="code">${esc(d.code)}</pre>`;
   if (!html) return null;
   const det = el('details', 'evt-detail');
   det.innerHTML = `<summary>הנתונים מאחורי ההודעה</summary><div class="detail-body">${html}</div>`;
@@ -1095,7 +1110,8 @@ async function discussionLoop(budget, openerQuestion, spoken) {
 
 async function runCouncil(brief) {
   S.running = true; S.calls = 0; S.step = 0; S.transcript = []; S.ideas = []; S.verdicts = {}; S.final = null;
-  S.abort = { stop: false };
+  S.abort = { stop: false }; S.dev = []; S.devRunning = false;
+  $('#dev').classList.add('hidden'); $('#dev').innerHTML = '';
   $('#feed').innerHTML = ''; $('#final').classList.add('hidden'); $('#final').innerHTML = '';
   $('#followup').classList.add('hidden'); $('#exportBox').classList.add('hidden');
   $('#run').classList.remove('hidden');
@@ -1216,6 +1232,89 @@ async function runCouncil(brief) {
 
 
 
+
+/* ------------------------------------------------------------------ */
+/*  מצב פיתוח: כל הסוכנים עובדים יחד על הרעיון שנבחר                    */
+/* ------------------------------------------------------------------ */
+const DEV_STEPS = [
+  { agent: 'scout', label: 'מה המוצר', ask: 'הגדר את המוצר עצמו: מה הוא עושה בפועל, למי, מה הזרימה המרכזית של המשתמש, ומה נכנס לגרסה הראשונה (v1) ומה מחוצה לה. היה קונקרטי, בלי סיסמאות.' },
+  { agent: 'tech', label: 'איך בונים', ask: 'תן את הארכיטקטורה: סטאק, רכיבים, מודל נתונים, איפה ה-AI נכנס, והסיכון הטכני הגדול. הוסף שדה code עם קוד התחלה אמיתי (עד 40 שורות) שאפשר להריץ.' },
+  { agent: 'market', label: 'תמחור', ask: 'תן מודל תמחור התחלתי: מחיר, מסלולים, מי משלם ראשון וכמה.' },
+  { agent: 'gtm', label: 'השקה', ask: 'תן תוכנית השקה: איך מגיעים לעשרה הראשונים בשבועיים, בערוץ אחד קונקרטי.' },
+  { agent: 'skeptic', label: 'סיכוני בנייה', ask: 'מה הדבר שהכי סביר שיהרוג את הבנייה הזאת, ואיך נמנעים ממנו מראש.' },
+  { agent: 'judge', label: 'תוכנית עבודה', ask: 'תן תוכנית עבודה: אבני דרך לשבועיים, סדר בנייה, ומה מודדים בכל שלב.' }
+];
+
+function devPrompt(idea, step) {
+  return `${briefText(S.brief)}
+
+הרעיון שנבחר לפתח:
+[${idea.id}] ${idea.title}
+במשפט: ${idea.one_liner}
+קהל: ${idea.who}
+איך עובד: ${idea.how_it_works}
+מודל עסקי: ${idea.business_model || '—'}
+
+מה נאמר בדיון (הסיכונים וההתנגדויות):
+${discussionContext(8) || '(אין)'}
+
+המשימה שלך במצב פיתוח: ${step.ask}
+כתוב לאדם שרוצה להתחיל לבנות עכשיו. בלי הקדמות.`;
+}
+
+async function developIdea(id) {
+  const idea = ideaById(id);
+  if (!idea || S.devRunning) return;
+  S.devRunning = true;
+  S.dev = [];
+  const box = $('#dev');
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="panel dev-head">
+      <div class="kicker">מצב פיתוח</div>
+      <h3>${esc(idea.title)} — כל הסוכנים עובדים על זה עכשיו</h3>
+      <p class="muted small">זה בסיס לפיתוח, לא מוצר מוגמר. כל סוכן מוסיף את החלק שלו.</p>
+    </div>
+    <div id="devCards" class="feed"></div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  for (const step of DEV_STEPS) {
+    const wrap = addThinkingTo($('#devCards'), step.agent);
+    try {
+      const raw = await llmCall({ system: AGENTS[step.agent].system + LANG_RULE, user: devPrompt(idea, step), maxTokens: 1800 });
+      const data = parseJSON(raw);
+      S.calls++;
+      $('#callCount').textContent = S.calls + ' קריאות';
+      fillEvent(wrap, step.agent, data, 0);
+      S.dev.push({ label: step.label, agent: step.agent, data });
+    } catch (e) {
+      wrap.querySelector('.thinking').outerHTML = `<div class="err">⚠︎ ${esc(e.message || e)}</div>`;
+    } finally {
+      setAgentDone(step.agent);
+    }
+  }
+  const foot = el('div', 'dev-foot');
+  foot.innerHTML = `<button class="btn btn-ghost" id="exportDev">⬇︎ הורד את תוכנית הפיתוח</button>`;
+  $('#devCards').appendChild(foot);
+  document.querySelector('#exportDev').addEventListener('click', exportDev);
+  S.devRunning = false;
+}
+
+function exportDev() {
+  const idea = S.final && S.final.verdict ? ideaById(S.final.verdict.winner_id) : null;
+  const lines = ['# תוכנית פיתוח — ' + (idea ? idea.title : ''), ''];
+  (S.dev || []).forEach(d => {
+    lines.push(`## ${d.label} — ${AGENTS[d.agent].name}`, '', d.data.says || '');
+    if (d.data.code) lines.push('```', d.data.code, '```');
+    lines.push('');
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'idea-dev-plan.md';
+  a.click();
+}
+
 function ideaById(id) { return S.ideas.find(i => i.id === id); }
 
 function normalizeVerdict(v) {
@@ -1260,6 +1359,10 @@ function renderFinal(v, shortlist) {
       <p class="why"><b>למה זה ניצח:</b> ${esc(v.winner_why || '')}</p>
       <p class="muted small">${esc(v.says || '')}</p>
     </div>
+    <div class="dev-cta">
+      <button id="devBtn" class="btn btn-primary btn-lg">❤ אהבתי — תתחילו לפתח את זה ביחד</button>
+      <span class="muted small">כל תשעת הסוכנים יעברו למצב פיתוח: מה המוצר, איך בונים, תמחור, השקה, סיכונים ותוכנית עבודה.</span>
+    </div>
     <div class="grid-2">
       <div class="panel">
         <h3>טבלת הציונים</h3>
@@ -1285,6 +1388,8 @@ function renderFinal(v, shortlist) {
         <p>${esc(((S.verdicts[win && win.id] || {}).gtm || {}).cheapest_test || '—')}</p>
       </div>
     </div>`;
+  const db = document.querySelector('#devBtn');
+  if (db) db.addEventListener('click', () => { db.disabled = true; db.textContent = 'עובדים על זה…'; developIdea(win ? win.id : (v.winner_id || shortlist[0].id)); });
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
