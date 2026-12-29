@@ -842,6 +842,7 @@ function parseJSON(text) {
 /*  פרומפטים                                                           */
 /* ------------------------------------------------------------------ */
 function briefText(b) {
+  b = b || {};
   const cons = { 'solo-free': 'מייסד יחיד בלי תקציב', 'solo-small': 'מייסד יחיד עם תקציב קטן', team: 'צוות קטן שמגייס', any: 'בלי אילוצים מיוחדים' }[b.constraints];
   const mkt = { global: 'שוק עולמי', il: 'שוק ישראלי', us: 'שוק אמריקאי', eu: 'שוק אירופאי' }[b.market];
   const risk = { safe: 'רעיונות בטוחים ומבוססים', balanced: 'איזון בין סיכון לבטיחות', wild: 'רעיונות פרועים וחדשניים' }[b.risk];
@@ -1177,6 +1178,7 @@ ${recordText(rec)}
 }
 
 async function runCouncil(brief) {
+  S.brief = brief;
   S.running = true; S.calls = 0; S.step = 0; S.transcript = []; S.ideas = []; S.verdicts = {}; S.final = null;
   S.abort = { stop: false }; S.dev = []; S.devRunning = false;
   $('#dev').classList.add('hidden'); $('#dev').innerHTML = '';
@@ -1249,7 +1251,14 @@ async function runCouncil(brief) {
       if (S.abort.stop) throw new Error('נעצר');
       idx++;
       setStepText(`רעיון ${idx} מתוך ${S.ideas.length}`);
-      await runGauntlet(idea);
+      try {
+        await runGauntlet(idea);
+      } catch (e) {
+        if (e && e.message === 'נעצר') throw e;
+        const w = el('div', 'evt');
+        w.innerHTML = `<div class="err">⚠︎ הביקורת על "${esc(idea.title)}" נקטעה (${esc(hebrewError(e))}). ממשיכים לרעיון הבא.</div>`;
+        $('#feed').appendChild(w);
+      }
       if (survivors.length >= 2) break;
     }
 
