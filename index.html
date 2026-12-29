@@ -649,6 +649,44 @@ const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls)
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+
+/* ------------------------------------------------------------------ */
+/*  שער מכסה: מונע הגעה למגבלת הטוקנים של המודל החינמי                  */
+/* ------------------------------------------------------------------ */
+const GATE = { events: [], limit: 6000, windowMs: 62000 };
+function estTokens(str) { return Math.ceil(String(str || '').length / 3.2); }
+
+async function countdown(ms, label) {
+  const total = Math.ceil(ms / 1000);
+  for (let s = total; s > 0; s--) {
+    setStepText(`${label} ${s} שניות…`);
+    await sleep(1000);
+  }
+}
+
+async function gateWait(est) {
+  const prune = () => { const now = Date.now(); GATE.events = GATE.events.filter(e => now - e.t < GATE.windowMs); };
+  prune();
+  let used = GATE.events.reduce((a, e) => a + e.n, 0);
+  let guard = 0;
+  while (used + est > GATE.limit && guard++ < 12) {
+    const oldest = GATE.events[0];
+    const waitMs = oldest ? Math.max(2000, GATE.windowMs - (Date.now() - oldest.t) + 500) : 3000;
+    await countdown(Math.min(waitMs, 30000), 'ממתין לפנוי מכסה במודל החינמי —');
+    prune();
+    used = GATE.events.reduce((a, e) => a + e.n, 0);
+  }
+  GATE.events.push({ t: Date.now(), n: est });
+}
+
+function hebrewError(e) {
+  const m = String((e && e.message) || e || '');
+  if (/rate|429|limit|quota|tokens per minute|tpm/i.test(m)) return 'המודל החינמי הגיע למכסת הדקה. נסה שוב בעוד דקה — הדיון ימשיך מאותה נקודה.';
+  if (/json|parse/i.test(m)) return 'המודל החזיר תשובה לא תקינה. נסה שוב.';
+  if (/abort|timeout|network|fetch/i.test(m)) return 'החיבור למודל נקטע. בדוק אינטרנט ונסה שוב.';
+  return 'שגיאה זמנית במודל. נסה שוב בעוד רגע.';
+}
+
 /* ------------------------------------------------------------------ */
 /*  שכבת המודל                                                         */
 /* ------------------------------------------------------------------ */
@@ -672,33 +710,35 @@ async function detectEngine() {
 }
 
 async function llmCall({ system, user, temperature = 0.85, maxTokens = 2200 }) {
+  const est = estTokens(system) + estTokens(user) + maxTokens;
+  await gateWait(est);
   const payload = { system, user, temperature, max_tokens: maxTokens, model: S.model };
   let lastErr, rateTries = 0;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; attempt < 14; attempt++) {
     try {
       if (S.mode === 'server') return await callServer(payload);
       if (S.mode === 'groq') return await callGroq(payload);
       if (S.mode === 'gemini') return await callGemini(payload);
       if (S.mode === 'slow') return await callSlow(payload);
-      throw new Error('אין מנוע מוגדר');
+      throw new Error('no engine');
     } catch (e) {
       lastErr = e;
-      const msg = String(e.message || e);
-      if (/rate|429|limit|quota|tokens per minute|יותר מדי/i.test(msg)) {
+      const msg = String((e && e.message) || e);
+      if (/rate|429|limit|quota|tokens per minute|tpm/i.test(msg)) {
         rateTries++;
-        if (rateTries > 6) throw e;
+        if (rateTries > 9) throw new Error('rate');
         const m = msg.match(/try again in ([0-9.]+)\s*s/i);
-        const wait = m ? (parseFloat(m[1]) + 6) * 1000 : (e.retryAfter ? e.retryAfter * 1000 : (S.mode === 'slow' ? 46000 : 30000));
-        setStepText(`מגבלת הקצב של המודל החינמי — ממתין ${Math.round(Math.min(wait, 70000) / 1000)} שניות (ניסיון ${rateTries}/6)…`);
-        await sleep(Math.min(wait, 70000));
-        maxTokens = Math.max(600, Math.round((maxTokens || 2200) * 0.75));
+        let waitMs = m ? (parseFloat(m[1]) + 5) * 1000 : 25000;
+        waitMs = Math.min(Math.max(waitMs, 8000), 70000);
+        await countdown(waitMs, 'מכסת המודל החינמית התמלאה — ממתין');
+        payload.max_tokens = Math.max(500, Math.round(payload.max_tokens * 0.7));
         continue;
       }
-      if (attempt < 2) { await sleep(1200 * (attempt + 1)); continue; }
+      if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
       throw e;
     }
   }
-  throw lastErr;
+  throw lastErr || new Error('rate');
 }
 
 async function callServer(p) {
@@ -885,7 +925,7 @@ async function agentTurn(agentId, userPrompt, label, meta) {
   const t0 = Date.now();
   try {
     const SYS = (meta.sys || AGENTS[agentId].system) + LANG_RULE + (meta.protocol ? PROTOCOL : '');
-    let raw = await llmCall({ system: SYS, user: userPrompt, maxTokens: meta.maxTokens || 2200 });
+    let raw = await llmCall({ system: SYS, user: userPrompt, maxTokens: meta.maxTokens || 1700 });
     let data;
     try {
       data = parseJSON(raw);
@@ -903,7 +943,7 @@ async function agentTurn(agentId, userPrompt, label, meta) {
     S.transcript.push({ agent: agentId, data, ms: Date.now() - t0, to: meta.from, chair: !!meta.sys });
     return data;
   } catch (e) {
-    wrap.querySelector('.thinking').outerHTML = `<div class="err">⚠︎ ${esc(e.message || e)}</div>`;
+    wrap.querySelector('.thinking').outerHTML = `<div class="err">⚠︎ ${esc(hebrewError(e))}</div>`;
     wrap.querySelector('.evt-time').textContent = 'נכשל';
     throw e;
   } finally {
@@ -998,11 +1038,11 @@ function shortName(id) {
 }
 
 function discussionContext(limit) {
-  const t = S.transcript.filter(x => !x.chair).slice(-(limit || 6));
+  const t = S.transcript.filter(x => !x.chair).slice(-(limit || 5));
   if (!t.length) return '';
   return t.map(x => {
     const to = x.to && AGENTS[x.to] ? ` (הגיב ל${shortName(x.to)})` : '';
-    return `${shortName(x.agent)}${to}: ${String(x.data.says || '').slice(0, 230)}`;
+    return `${shortName(x.agent)}${to}: ${String(x.data.says || '').slice(0, 200)}`;
   }).join('\n');
 }
 
@@ -1078,7 +1118,7 @@ async function discussionLoop(budget, openerQuestion, spoken) {
     if ((spoken[job.agent] || 0) >= 3) continue;
     const isReply = job.from && job.from !== 'chair' && job.from !== 'self';
     setStepText(`דיון פתוח · ${turns + 1}/${budget} · ${shortName(job.agent)} ${isReply ? 'מגיב ל' + shortName(job.from) : 'מדבר'}`);
-    const d = await agentTurn(job.agent, speakPrompt(job), isReply ? 'מגיב' : 'מדבר', { from: job.from, protocol: true, maxTokens: 1500 });
+    const d = await agentTurn(job.agent, speakPrompt(job), isReply ? 'מגיב' : 'מדבר', { from: job.from, protocol: true, maxTokens: 1200 });
     spoken[job.agent] = (spoken[job.agent] || 0) + 1;
     turns++; sinceChair++;
 
@@ -1219,7 +1259,7 @@ async function runCouncil(brief) {
     setStepText(e.message === 'נעצר' ? 'עצרת את הדיון' : ('שגיאה: ' + (e.message || e)));
     if (e.message !== 'נעצר') {
       const w = el('div', 'evt');
-      w.innerHTML = `<div class="err">⚠︎ הדיון נעצר: ${esc(e.message || e)}<br><span class="muted small">אפשר ללחוץ "התחל דיון" שוב. מנוע חינמי נתקע במגבלת קצב — נסה שוב בעוד דקה.</span></div>`;
+      w.innerHTML = `<div class="err">⚠︎ הדיון נעצר: ${esc(hebrewError(e))}<br><span class="muted small">אפשר ללחוץ "התחל דיון" שוב. מנוע חינמי נתקע במגבלת קצב — נסה שוב בעוד דקה.</span></div>`;
       $('#feed').appendChild(w);
     }
   } finally {
