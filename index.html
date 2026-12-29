@@ -1137,12 +1137,20 @@ async function discussionLoop(budget, openerQuestion, spoken) {
       setStepText('יו״ר הדיון מחליטה מי הבא');
       const st = await chairTurn();
       if (st.converge) { converged = true; break; }
+      let added = 0;
       (Array.isArray(st.next) ? st.next : []).slice(0, 2).forEach(x => {
         const a = String((x && x.agent) || '').toLowerCase().trim();
         if (SPEAKERS.includes(a) && (spoken[a] || 0) < 3) {
           queue.push({ agent: a, question: (x && x.question) || 'קדם את הדיון.', from: 'chair' });
+          added++;
         }
       });
+      if (!added) {
+        const cand = SPEAKERS.filter(a => a !== job.agent).sort((a, b) => (spoken[a] || 0) - (spoken[b] || 0))[0];
+        if (cand && (spoken[cand] || 0) < 3) {
+          queue.push({ agent: cand, question: 'קדם את הדיון מהזווית שלך — מה עוד לא נאמר?', from: 'chair' });
+        }
+      }
     }
   }
   return { turns, converged };
