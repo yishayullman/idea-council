@@ -647,7 +647,7 @@ const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
 const S = {
   running: false, abort: null, calls: 0, t0: 0, timer: null,
-  brief: null, ideas: [], verdicts: {}, transcript: [], final: null, dev: [], devRunning: false,
+  brief: null, ideas: [], verdicts: {}, transcript: [], final: null, dev: [], devRunning: false, records: {},
   mode: 'none', model: '', steps: 0, step: 0
 };
 
@@ -1180,7 +1180,7 @@ ${recordText(rec)}
 async function runCouncil(brief) {
   S.brief = brief;
   S.running = true; S.calls = 0; S.step = 0; S.transcript = []; S.ideas = []; S.verdicts = {}; S.final = null;
-  S.abort = { stop: false }; S.dev = []; S.devRunning = false;
+  S.abort = { stop: false }; S.dev = []; S.devRunning = false; S.records = {};
   $('#dev').classList.add('hidden'); $('#dev').innerHTML = '';
   $('#feed').innerHTML = ''; $('#final').classList.add('hidden'); $('#final').innerHTML = '';
   $('#followup').classList.add('hidden'); $('#exportBox').classList.add('hidden');
@@ -1309,6 +1309,7 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
 תני פסק דין סופי: ציון 1-10 בחמישה קריטריונים לכל רעיון (שוק, חפיר, ישימות, תזמון, הפצה; סה"כ עד 50), מי מנצח ולמה, מה הסיכון הגדול, ושלושה צעדים לבדוק השבוע. אם כל הרעיונות חלשים — תגידי את זה בפה מלא.`, 'פוסקת', { maxTokens: 1800 });
     normalizeVerdict(verdict);
 
+    S.records = records;
     S.final = { verdict, shortlist: survivors.length ? survivors : S.ideas };
     applyVerdict(verdict);
     renderBoard();
@@ -1485,6 +1486,18 @@ function renderFinal(v, shortlist) {
         <p>${esc(v.biggest_risk || (S.verdicts[win && win.id] || {}).remainingRisk || '—')}</p>
         <h3 style="margin-top:14px">מי משלם</h3>
         <p>${esc(v.who_pays || ((S.verdicts[win && win.id] || {}).market || {}).who_pays || '—')}</p>
+      </div>
+      <div class="panel">
+        <h3>הפגמים המרכזיים ואיך נענו</h3>
+        ${(function(){
+          const rec = (S.records || {})[win && win.id];
+          if (!rec || !rec.flaws || !rec.flaws.length) return '<p class="muted small">לא נרשמו פגמים.</p>';
+          const answers = rec.solutions || [];
+          return '<ul>' + rec.flaws.slice(0, 4).map((f, i) => {
+            const ans = answers[i] ? (answers[i].response || answers[i].fix || '') : '';
+            return `<li><b>${esc(f.title || '')}</b><span class="sev sev-${Math.min(5, Math.max(1, Number(f.severity) || 3))}">${Number(f.severity) || 3}/5</span>${f.fatal_if_true ? '<span class="tag-mini tag-kill">קטלני</span>' : ''}<br>${esc(f.detail || '')}${ans ? `<br><em>התשובה:</em> ${esc(ans)}` : ''}</li>`;
+          }).join('') + '</ul>';
+        })()}
       </div>
       <div class="panel">
         <h3>מה עוד לא סגור</h3>
