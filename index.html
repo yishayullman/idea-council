@@ -653,8 +653,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&
 /* ------------------------------------------------------------------ */
 /*  שער מכסה: מונע הגעה למגבלת הטוקנים של המודל החינמי                  */
 /* ------------------------------------------------------------------ */
-const GATE = { events: [], limit: 6000, windowMs: 62000 };
-function estTokens(str) { return Math.ceil(String(str || '').length / 3.2); }
+const GATE = { events: [], limit: 5600, windowMs: 62000 };
+function estTokens(str) { return Math.ceil(String(str || '').length / 2.2); }
 
 async function countdown(ms, label) {
   const total = Math.ceil(ms / 1000);
