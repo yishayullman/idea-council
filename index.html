@@ -340,6 +340,13 @@ pre.code{
         </select>
       </label>
       <label class="field">
+        <span>עומק הדיון</span>
+        <select id="depth">
+          <option value="deep" selected>עמוק — ביקורת ממושכת (10–20 דק׳)</option>
+          <option value="standard">רגיל — מהיר (4–6 דק׳)</option>
+        </select>
+      </label>
+      <label class="field">
         <span>רמת סיכון</span>
         <select id="risk">
           <option value="safe">בטוח ומבוסס</option>
@@ -352,7 +359,7 @@ pre.code{
     <div class="brief-actions">
       <button id="startBtn" class="btn btn-primary btn-lg">התחל דיון</button>
       <button id="stopBtn" class="btn btn-danger hidden">עצור</button>
-      <span class="muted small">9 סוכנים · דיון פתוח, לא תורות · 2–4 דקות</span>
+      <span class="muted small">9 סוכנים · כל רעיון נבחן מכל כיוון · במצב עמוק זה לוקח זמן, וזה בסדר</span>
     </div>
   </section>
 
@@ -1109,51 +1116,64 @@ const SCREEN_RULE = `
 - אם זה פיצ'ר קטן שאפשר להוסיף למוצר קיים — פסול.
 - עדיף רעיון אחד חזק משלושה בינוניים.`;
 
-async function discussionLoop(budget, openerQuestion, spoken) {
-  const queue = [{ agent: 'skeptic', question: openerQuestion, from: 'chair' }];
-  let turns = 0, sinceChair = 0, converged = false;
+/* ------------------------------------------------------------------ */
+/*  גאונטלט: כל רעיון עובר סדרת ביקורות ותיקונים, ונפסל מהר אם הוא מת    */
+/* ------------------------------------------------------------------ */
+const GAUNTLET = {
+  standard: ['skeptic', 'defender'],
+  deep: ['skeptic', 'market', 'tech', 'defender', 'gtm']
+};
 
-  while (queue.length && turns < budget && !S.abort.stop) {
-    const job = queue.shift();
-    if ((spoken[job.agent] || 0) >= 3) continue;
-    const isReply = job.from && job.from !== 'chair' && job.from !== 'self';
-    setStepText(`דיון פתוח · ${turns + 1}/${budget} · ${shortName(job.agent)} ${isReply ? 'מגיב ל' + shortName(job.from) : 'מדבר'}`);
-    const d = await agentTurn(job.agent, speakPrompt(job), isReply ? 'מגיב' : 'מדבר', { from: job.from, protocol: true, maxTokens: 1200 });
-    spoken[job.agent] = (spoken[job.agent] || 0) + 1;
-    turns++; sinceChair++;
-
-    (Array.isArray(d.calls_on) ? d.calls_on : []).forEach(c => {
-      const a = String((c && c.agent) || '').toLowerCase().trim();
-      if (SPEAKERS.includes(a) && a !== job.agent && (spoken[a] || 0) < 3 && queue.length < 3) {
-        queue.push({ agent: a, question: (c && c.question) || 'הגב למה שנאמר.', from: job.agent });
-      }
-    });
-    if (d.wants_floor && (spoken[job.agent] || 0) < 2) {
-      queue.push({ agent: job.agent, question: 'ביקשת את רשות הדיבור — מה עוד יש לך להוסיף?', from: 'self' });
-    }
-
-    if ((sinceChair >= 3 || !queue.length) && turns < budget && !S.abort.stop) {
-      sinceChair = 0;
-      setStepText('יו״ר הדיון מחליטה מי הבא');
-      const st = await chairTurn();
-      if (st.converge) { converged = true; break; }
-      let added = 0;
-      (Array.isArray(st.next) ? st.next : []).slice(0, 2).forEach(x => {
-        const a = String((x && x.agent) || '').toLowerCase().trim();
-        if (SPEAKERS.includes(a) && (spoken[a] || 0) < 3) {
-          queue.push({ agent: a, question: (x && x.question) || 'קדם את הדיון.', from: 'chair' });
-          added++;
-        }
-      });
-      if (!added) {
-        const cand = SPEAKERS.filter(a => a !== job.agent).sort((a, b) => (spoken[a] || 0) - (spoken[b] || 0))[0];
-        if (cand && (spoken[cand] || 0) < 3) {
-          queue.push({ agent: cand, question: 'קדם את הדיון מהזווית שלך — מה עוד לא נאמר?', from: 'chair' });
-        }
-      }
-    }
+function recordText(rec) {
+  const parts = [`הרעיון: [${rec.idea.id}] ${rec.idea.title}\nבמשפט: ${rec.idea.one_liner}\nקהל: ${rec.idea.who}\nאיך עובד: ${rec.idea.how_it_works}\nמודל: ${rec.idea.business_model || '—'}`];
+  if (rec.flaws.length) {
+    parts.push('פגמים שעלו עד כה:\n' + rec.flaws.map((f, i) => `${i + 1}. ${f.title} (חומרה ${f.severity || 3}${f.fatal_if_true ? ', קטלני' : ''}): ${f.detail || ''}`).join('\n'));
   }
-  return { turns, converged };
+  if (rec.solutions.length) {
+    parts.push('תשובות ופתרונות שעלו:\n' + rec.solutions.map(s => `- ${s.flaw || ''}: ${s.response || s.fix || ''}${s.concede ? ' (הודה)' : ''}`).join('\n'));
+  }
+  if (rec.notes.length) {
+    parts.push('מה נאמר בדיון:\n' + rec.notes.map(n => `${shortName(n.agent)}: ${String(n.says || '').slice(0, 200)}`).join('\n'));
+  }
+  return parts.join('\n\n');
+}
+
+function gauntletTask(agent) {
+  return {
+    skeptic: 'מצא את הפגמים החזקים שעוד לא עלו. עד 3, מהחזק לחלש. לכל פגם: חומרה 1-5, האם הוא קטלני אם נכון, ואיך מוכיחים אותו בזול. אם הפגם כבר עלה — אל תחזור עליו, דבר על מה שלא נבדק.',
+    market: 'בדוק את הזווית המסחרית: מי כבר עושה את זה, כמה גדול השוק, מי משלם בפועל, איזו רגולציה או רישיון נדרשים, ומה יהרוג את זה מבחינה כלכלית. אם יש מתחרה ישיר חזק — אמור זאת ישירות.',
+    tech: 'בדוק היתכנות: מה קשה לבנות, מה התלות בספק או בפלטפורמה, מה הסיכון הטכני הגדול, ומה אפשר לבנות בגרסה ראשונה בלי הדברים היקרים. אם זה לא ניתן לבנייה סבירה — אמור זאת.',
+    defender: 'ענה לכל פגם שעלה: או הפרך אותו עם נימוק קונקרטי, או הודה שהוא נכון ופתור אותו. בסוף תגיד בכנות: שורד, מעורער או מת.',
+    gtm: 'בדוק הפצה: איך מגיעים לעשרה הראשונים, בערוץ אחד קונקרטי, ומה עולה כל לקוח. אם אין דרך זולה להגיע לקהל — זה פגם קטלני, תגיד את זה.'
+  }[agent] || 'קדם את הדיון.';
+}
+
+async function gauntletTurn(agent, rec, extraQuestion) {
+  const q = extraQuestion ? `\n\nשאלה שהופנתה אליך: ${extraQuestion}` : '';
+  const prompt = `${briefText(S.brief)}
+
+${recordText(rec)}
+
+התפקיד שלך בסבב הזה: ${gauntletTask(agent)}${q}
+
+היה קונקרטי וחד. בלי חזרות על מה שכבר נאמר. אם הרעיון מת בעינייך — תגיד את זה בגלוי.`;
+  const d = await agentTurn(agent, prompt, agent === 'defender' ? 'מגן' : 'בודק', { protocol: true, maxTokens: 1100 });
+  (d.flaws || []).forEach(f => rec.flaws.push(f));
+  (d.rebuttals || []).forEach(r => rec.solutions.push(r));
+  rec.notes.push({ agent, says: d.says });
+  return d;
+}
+
+async function chairDecide(rec) {
+  const prompt = `${briefText(S.brief)}
+
+${recordText(rec)}
+
+החלטה: האם הרעיון הזה ממשיך לסבב הבא, או נפסל עכשיו?
+- אם יש פגם קטלני שלא נענה — פסלי מיד. אל תרחמי על רעיון חלש.
+- אם הרעיון שורד אבל יש שאלה אחת קריטית שלא נענתה — אפשר להמשיך, ותגידי מה צריך לבדוק.
+החזר JSON תקין בלבד: {"says":"משפט אחד","advance":true,"why":"למה","must_check":"מה חייב להיבדק בהמשך"}`;
+  return await agentTurn('judge', prompt, 'מחליטה', { sys: AGENTS.judge.system + '\n\nאת גם יושבת הראש: את מחליטה אם רעיון ממשיך או נפסל, ופוסלת בלי היסוס רעיון עם פגם קטלני שלא נענה.' + LANG_RULE, maxTokens: 700 });
 }
 
 async function runCouncil(brief) {
@@ -1166,102 +1186,130 @@ async function runCouncil(brief) {
   $('#startBtn').disabled = true; $('#stopBtn').classList.remove('hidden');
   buildAgentPills(); startClock();
 
-  const per = Math.max(1, Math.ceil(brief.ideaCount / 3));
-  const n = brief.ideaCount;
-  const budget = Math.min(14, 6 + Math.round(n * 1.5));
-  S.steps = 3 + 1 + budget + Math.ceil(budget / 3) + 2;
+  const deep = (brief.depth || 'deep') === 'deep';
+  const per = deep ? 1 : Math.max(1, Math.ceil(brief.ideaCount / 3));
+  const maxIdeas = deep ? 3 : brief.ideaCount;
+  S.steps = 3 + 1 + maxIdeas * (deep ? 5 : 2) + maxIdeas + 2 + (deep ? 3 : 0);
   $('#barFill').style.width = '2%';
 
   try {
     /* ---------- שלב 1: הצעות ---------- */
-    setPhase('שלב 1 · שליפת רעיונות');
-    setStepText('שלושה סוכנים מציעים רעיונות מזוויות שונות');
+    setPhase('שלב 1 · חיפוש רעיונות');
+    setStepText('שלושה סוכנים מחפשים רעיונות, כל אחד בשיטה אחרת');
     const proposed = [];
     for (const id of ['scout', 'pain', 'tech']) {
       if (S.abort.stop) throw new Error('נעצר');
-      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות. כל רעיון חייב לעמוד בכללים שלך ולעבור את הסינון המוקדם.`, 'מציע', { sys: AGENTS[id].system + SCREEN_RULE });
+      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות חזקים. כל רעיון חייב לעבור את הסינון המוקדם.`, 'מציע', { sys: AGENTS[id].system + SCREEN_RULE });
       (d.ideas || []).forEach(i => proposed.push(Object.assign({ proposer: id }, i)));
     }
-    if (!proposed.length) throw new Error('לא התקבלו רעיונות מהסוכנים');
+    if (!proposed.length) throw new Error('לא התקבלו רעיונות');
 
     /* ---------- שלב 2: איחוד ---------- */
-    setPhase('שלב 2 · איחוד וסינון ראשוני');
-    setStepText(`${proposed.length} רעיונות גולמיים → מסננים ל-${n}`);
+    setPhase('שלב 2 · איחוד');
     const mod = await agentTurn('moderator',
-      `${briefText(brief)}\n\nאלה הרעיונות הגולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model, proposer: p.proposer })), null, 1)}\n\nאחד, סנן, ותן עד ${n} רעיונות עם מזהים i1, i2, i3...\nבסינון: פסול רעיון שיש לו מתחרה ישיר גדול שכבר עושה את זה, או שדורש רישיון רגולטורי כבד (כספים, נאמנות, בריאות). אם פסלת — אמור זאת ב-says.`, 'מאחד');
-    S.ideas = (mod.ideas || []).slice(0, n).map((i, k) => ({
+      `${briefText(brief)}\n\nרעיונות גולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד ${maxIdeas} רעיונות. פסול רעיון עם מתחרה ישיר גדול או רישיון כבד.`, 'מאחד');
+    S.ideas = (mod.ideas || []).slice(0, maxIdeas).map((i, k) => ({
       id: 'i' + (k + 1), title: i.title, one_liner: i.one_liner, who: i.who,
       how_it_works: i.how_it_works, business_model: i.business_model
     }));
-    if (!S.ideas.length) throw new Error('המאחד לא החזיר רעיונות');
+    if (!S.ideas.length) throw new Error('לא נשארו רעיונות אחרי הסינון');
     renderBoard();
 
-    /* ---------- שלב 3: דיון פתוח ---------- */
-    setPhase('שלב 3 · דיון פתוח');
-    const spoken = {}; SPEAKERS.forEach(a => spoken[a] = 0);
-    const d1 = await discussionLoop(budget, 'פתח את הדיון: מה הפגם שיכול להרוג את הרעיון החזק ביותר, ומי צריך לענות על זה?', spoken);
-    let turns = d1.turns, converged = d1.converged;
-    if (S.abort.stop) throw new Error('נעצר');
+    /* ---------- שלב 3: גאונטלט לכל רעיון ---------- */
+    const survivors = [];
+    const killed = [];
+    const records = {};
+    let idx = 0;
 
-    /* ---------- שלב 4: פסק דין ---------- */
-    setPhase('שלב 4 · פסק דין');
-    setStepText(converged ? 'הדיון התכנס — השופטת פוסקת' : 'השופטת מסכמת את הדיון');
-    let verdict = await agentTurn('judge', verdictPrompt(), 'פוסקת');
-    normalizeVerdict(verdict);
-    applyVerdict(verdict); renderBoard();
+    async function runGauntlet(idea) {
+      const rec = { idea, flaws: [], solutions: [], notes: [] };
+      records[idea.id] = rec;
+      setPhase(`שלב 3 · ביקורת עמוקה · ${idea.title}`);
+      for (const ag of GAUNTLET[deep ? 'deep' : 'standard']) {
+        if (S.abort.stop) throw new Error('נעצר');
+        setStepText(`${AGENTS[ag].name.split('—')[0].trim()} בודק את "${idea.title}"`);
+        await gauntletTurn(ag, rec);
+      }
+      // שאלת יו״ר אחת שמחזירה סוכן שכבר דיבר
+      const extra = rec.notes.find(n => n.agent !== 'defender');
+      if (extra && rec.flaws.length) {
+        const follow = await gauntletTurn('defender', rec, rec.flaws[0] && rec.flaws[0].title ? `מה הפתרון המעשי לפגם "${rec.flaws[0].title}"?` : 'מה הפתרון המעשי לפגם המרכזי?');
+        if (follow) { /* כבר נרשם ב-rec */ }
+      }
+      setStepText(`החלטה על "${idea.title}"`);
+      const dec = await chairDecide(rec);
+      rec.decision = dec;
+      if (dec.advance) { survivors.push(idea); S.verdicts[idea.id] = Object.assign(S.verdicts[idea.id] || {}, { status: 'alive', why: dec.why }); }
+      else { killed.push({ idea, why: dec.why }); S.verdicts[idea.id] = Object.assign(S.verdicts[idea.id] || {}, { status: 'dead', why: dec.why }); }
+      renderBoard();
+      return dec.advance;
+    }
 
-    /* ---------- שלב 5: סבב רעיונות חדש אם הכל נפסל ---------- */
-    const totals = (verdict.scores || []).map(x => Number(x.total) || 0);
-    const bestScore = totals.length ? Math.max.apply(null, totals) : 0;
-    const allDead = (verdict.scores || []).length > 0 && (verdict.scores || []).every(x => x.verdict === 'dead');
-    if ((allDead || bestScore < 30) && !S.abort.stop) {
-      setPhase('שלב 5 · סבב רעיונות חדש');
-      setStepText('כל הרעיונות נפסלו — המועצה מייצרת סבב חדש עם הלקחים');
-      const lessons = 'מה נפסל ולמה:\n' + S.ideas.map(i => {
-        const sc = (verdict.scores || []).find(x => x.id === i.id) || {};
-        return `- ${i.title}: ${sc.reason || (sc.verdict === 'dead' ? 'נפסל' : 'ציון ' + (sc.total || '?'))}`;
-      }).join('\n');
+    for (const idea of S.ideas.slice()) {
+      if (S.abort.stop) throw new Error('נעצר');
+      idx++;
+      setStepText(`רעיון ${idx} מתוך ${S.ideas.length}`);
+      await runGauntlet(idea);
+      if (survivors.length >= 2) break;
+    }
+
+    /* ---------- שלב 4: אם הכל מת — סבב רעיונות חדש ---------- */
+    if (!survivors.length && !S.abort.stop) {
+      setPhase('שלב 4 · סבב רעיונות חדש');
+      setStepText('כל הרעיונות נפסלו — מחפשים כיוון חדש עם הלקחים');
+      const lessons = 'מה נפסל ולמה:\n' + killed.map(k => `- ${k.idea.title}: ${k.why || ''}`).join('\n');
       const fresh = [];
       for (const id of ['scout', 'pain', 'tech']) {
         if (S.abort.stop) break;
-        const d = await agentTurn(id,
-          `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי — לא וריאציה של מה שנפסל. חובה לעבור את הסינון המוקדם: מתחרים קיימים ורגולציה.`,
-          'מציע סבב ב׳', { sys: AGENTS[id].system + SCREEN_RULE });
+        const d = await agentTurn(id, `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי, לא וריאציה של מה שנפסל. חובה: מתחרים קיימים ורגולציה נבדקו מראש.`, 'מציע חדש', { sys: AGENTS[id].system + SCREEN_RULE });
         (d.ideas || []).forEach(i => fresh.push(Object.assign({ proposer: id }, i)));
       }
       if (fresh.length) {
         const startId = S.ideas.length;
-        const mod2 = await agentTurn('moderator',
-          `${briefText(S.brief)}\n\nרעיונות חדשים לסבב שני (הקודמים נפסלו — אל תחזיר אותם):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works, business_model: f.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד 3 רעיונות חדשים.`,
-          'מאחד סבב ב׳');
-        const added = (mod2.ideas || []).slice(0, 3).map((i, k) => ({
-          id: 'i' + (startId + k + 1), title: i.title, one_liner: i.one_liner,
-          who: i.who, how_it_works: i.how_it_works, business_model: i.business_model
-        }));
+        const mod2 = await agentTurn('moderator', `${briefText(S.brief)}\n\nרעיונות חדשים (הקודמים נפסלו):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works })), null, 1)}\n\nבחר עד 2 רעיונות חדשים.`, 'מאחד חדש');
+        const added = (mod2.ideas || []).slice(0, 2).map((i, k) => ({ id: 'i' + (startId + k + 1), title: i.title, one_liner: i.one_liner, who: i.who, how_it_works: i.how_it_works, business_model: i.business_model }));
         added.forEach(a => S.ideas.push(a));
         renderBoard();
-
-        if (added.length) {
-          const newTitles = added.map(a => a.title).join(', ');
-          const d2 = await discussionLoop(4, `הרעיונות החדשים הם: ${newTitles}. מה הפגם החזק בכל אחד מהם, ומי צריך להגיב?`, spoken);
-          turns += d2.turns;
+        for (const idea of added) {
           if (S.abort.stop) throw new Error('נעצר');
-          setStepText('פסק דין סופי על הסבב החדש');
-          verdict = await agentTurn('judge', verdictPrompt() + `\n\nהתייחס בעיקר לרעיונות החדשים (${added.map(a => a.id).join(', ')}). הישנים כבר נפסלו בסבב הקודם — תן להם ציון רק אם אתה משנה דעה.`, 'פוסקת');
-          normalizeVerdict(verdict);
+          await runGauntlet(idea);
+          if (survivors.length >= 2) break;
         }
       }
     }
 
-    S.final = { verdict, shortlist: S.ideas };
+    /* ---------- שלב 5: העמקה על המוביל ---------- */
+    if (deep && survivors.length && !S.abort.stop) {
+      setPhase('שלב 5 · העמקה על הרעיון המוביל');
+      const top = survivors[0];
+      const rec = records[top.id];
+      setStepText(`בודקים שוב את "${top.title}" — מה עוד לא נבדק`);
+      await gauntletTurn('skeptic', rec, 'מה הפגם שעוד לא עלה ושהיה הורג את זה בפועל?');
+      await gauntletTurn('defender', rec, 'מה עונים על זה, ומה נשאר פתוח?');
+    }
+
+    /* ---------- שלב 6: פסק דין ---------- */
+    setPhase('שלב 6 · פסק דין');
+    setStepText('השופטת מסכמת את כל מה שנאמר');
+    const verdict = await agentTurn('judge', `${briefText(brief)}
+
+${S.ideas.map(i => recordText(records[i.id] || { idea: i, flaws: [], solutions: [], notes: [] })).join('\n\n———\n\n')}
+
+${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survivors.map(i => i.id + ' (' + i.title + ')').join(', ') : 'אף רעיון לא עבר את הביקורת.'}
+
+תני פסק דין סופי: ציון 1-10 בחמישה קריטריונים לכל רעיון (שוק, חפיר, ישימות, תזמון, הפצה; סה"כ עד 50), מי מנצח ולמה, מה הסיכון הגדול, ושלושה צעדים לבדוק השבוע. אם כל הרעיונות חלשים — תגידי את זה בפה מלא.`, 'פוסקת', { maxTokens: 1800 });
+    normalizeVerdict(verdict);
+
+    S.final = { verdict, shortlist: survivors.length ? survivors : S.ideas };
     applyVerdict(verdict);
     renderBoard();
-    renderFinal(verdict, S.ideas);
+    renderFinal(verdict, S.final.shortlist);
     $('#barFill').style.width = '100%';
     setPhase('הדיון הסתיים');
-    setStepText(`${S.calls} קריאות מודל · ${S.ideas.length} רעיונות · ${turns} תורות דיון`);
+    setStepText(`${S.calls} קריאות מודל · ${S.ideas.length} רעיונות · ${survivors.length} עברו את הביקורת`);
     $('#followup').classList.remove('hidden');
     $('#exportBox').classList.remove('hidden');
+
   } catch (e) {
     setPhase(e.message === 'נעצר' ? 'נעצר' : 'הדיון נקטע');
     setStepText(e.message === 'נעצר' ? 'עצרת את הדיון' : ('שגיאה: ' + (e.message || e)));
@@ -1607,7 +1655,8 @@ $('#startBtn').addEventListener('click', async () => {
     constraints: $('#constraints').value,
     market: $('#market').value,
     ideaCount: Number($('#ideaCount').value),
-    risk: $('#risk').value
+    risk: $('#risk').value,
+    depth: ($('#depth') && $('#depth').value) || 'deep'
   };
   S.brief = brief;
   await runCouncil(brief);
