@@ -436,7 +436,11 @@ pre.code{
       <span>מפתח Groq (גיבוי או החלפה)</span>
       <input id="keyGroq2" type="password" placeholder="gsk_…" autocomplete="off">
     </div>
-    <p class="muted small">כשמכסה של Groq נגמרת, הדיון ממתין או ממשיך במנוע הציבורי האיטי, בלי לאבד את מה שכבר נאמר.</p>
+    <label class="field" style="flex-direction:row;align-items:center;gap:10px;margin-top:4px">
+      <input id="publicFallback" type="checkbox" style="width:auto">
+      <span style="margin:0">גיבוי במנוע ציבורי כשמכסת Groq נגמרת</span>
+    </label>
+    <p class="muted small">כבוי כברירת מחדל. כשכבוי, דיון שנגמרה לו המכסה נעצר ושומר את מה שכבר נאמר. כשמדליקים, הטקסט נשלח גם לשירות ציבורי חיצוני (Pollinations) שמעביר אותו לספקי מודל לא מזוהים — שווה לדעת לפני שמדליקים.</p>
     <div class="modal-actions">
       <button id="modalSave" class="btn btn-primary">שמור</button>
       <button id="modalClose" class="btn btn-ghost">סגור</button>
@@ -637,7 +641,7 @@ const CRITERIA = [
 
 const LSKEY = 'council.v1';
 const CFG = Object.assign(
-  { provider: 'auto', model: '', groqKey: '', geminiKey: '', openrouterKey: '', slow: false },
+  { provider: 'auto', model: '', groqKey: '', geminiKey: '', openrouterKey: '', slow: false, publicFallback: false },
   JSON.parse(localStorage.getItem(LSKEY) || '{}')
 );
 function saveCfg() { localStorage.setItem(LSKEY, JSON.stringify(CFG)); }
@@ -688,6 +692,7 @@ async function gateWait(est) {
 
 function hebrewError(e) {
   const m = String((e && e.message) || e || '');
+  if (/quota_paused/.test(m)) return 'מכסת המודל החינמי נגמרה לרגע זה. הדיון מושהה — נסה שוב בעוד כמה דקות, או הפעל מנוע גיבוי בהגדרות.';
   if (/rate|429|limit|quota|tokens per minute|tpm/i.test(m)) return 'המודל החינמי הגיע למכסת הדקה. נסה שוב בעוד דקה — הדיון ימשיך מאותה נקודה.';
   if (/json|parse/i.test(m)) return 'המודל החזיר תשובה לא תקינה. נסה שוב.';
   if (/abort|timeout|network|fetch/i.test(m)) return 'החיבור למודל נקטע. בדוק אינטרנט ונסה שוב.';
@@ -723,7 +728,7 @@ function providerAvailable(id) {
 
 function providerChain() {
   const want = CFG.provider && CFG.provider !== 'auto' ? [CFG.provider] : [];
-  const auto = ['server', 'groq', 'slow'];
+  const auto = ['server', 'groq'].concat(CFG.publicFallback ? ['slow'] : []);
   const list = want.concat(auto).filter((id, i, arr) => arr.indexOf(id) === i);
   return list.filter(id => providerAvailable(id) && !DEAD.has(id));
 }
@@ -807,8 +812,19 @@ async function llmCall({ system, user, temperature = 0.85, maxTokens = 2200 }) {
       lastErr = e;
       DEAD.add(pid);
       const next = chain.slice(i + 1).find(x => !DEAD.has(x));
-      noteSwitch(pid, next, 'המכסה נגמרה');
-      refreshEngineChip();
+      if (next) {
+        noteSwitch(pid, next, 'המכסה נגמרה');
+        refreshEngineChip();
+      } else {
+        DEAD.delete(pid);
+        for (let w = 0; w < 4; w++) {
+          await countdown(60000, 'מכסת המודל החינמי נגמרה — הדיון מושהה, ממתין');
+          DEAD.delete(pid);
+          try { const out2 = await callWithRetries(pid, { system, user, temperature, maxTokens }); S.provider = pid; return out2; }
+          catch (e2) { lastErr = e2; }
+        }
+        throw new Error('quota_paused');
+      }
     }
   }
   throw lastErr || new Error('rate');
@@ -1759,10 +1775,12 @@ $('#clearKey').addEventListener('click', () => {
   CFG.groqKey = ''; CFG.geminiKey = ''; CFG.openrouterKey = ''; CFG.provider = 'auto'; saveCfg(); boot();
 });
 
-$('#settingsBtn').addEventListener('click', () => { $('#modal').classList.remove('hidden'); buildModelSelect(); });
+$('#settingsBtn').addEventListener('click', () => { $('#modal').classList.remove('hidden'); buildModelSelect(); const pf = $('#publicFallback'); if (pf) pf.checked = !!CFG.publicFallback; });
 $('#modalClose').addEventListener('click', () => $('#modal').classList.add('hidden'));
 $('#modalSave').addEventListener('click', async () => {
   CFG.provider = $('#providerSel').value;
+  const pf = $('#publicFallback');
+  if (pf) CFG.publicFallback = !!pf.checked;
   CFG.model = $('#modelSel').value;
   const k1 = ($('#keyGroq2') || {}).value ? $('#keyGroq2').value.trim() : '';
   const k2 = ($('#keyGemini2') || {}).value ? $('#keyGemini2').value.trim() : '';
