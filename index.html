@@ -440,9 +440,18 @@ pre.code{
       <select id="modelSel"></select>
     </div>
     <div class="field">
-      <span>החלף מפתח</span>
-      <input id="keyInput" type="password" placeholder="הדבק מפתח חדש (לא חובה)" autocomplete="off">
+      <span>מפתח Groq (גיבוי או החלפה)</span>
+      <input id="keyGroq2" type="password" placeholder="gsk_…" autocomplete="off">
     </div>
+    <div class="field">
+      <span>מפתח Gemini</span>
+      <input id="keyGemini2" type="password" placeholder="AIza…" autocomplete="off">
+    </div>
+    <div class="field">
+      <span>מפתח OpenRouter</span>
+      <input id="keyOpenRouter2" type="password" placeholder="sk-or-…" autocomplete="off">
+    </div>
+    <p class="muted small">אפשר לחבר כמה מנועים במקביל. כשמכסה של אחד נגמרת, הדיון עובר אוטומטית לבא בתור.</p>
     <div class="modal-actions">
       <button id="modalSave" class="btn btn-primary">שמור</button>
       <button id="modalClose" class="btn btn-ghost">סגור</button>
@@ -1770,12 +1779,19 @@ $('#modalClose').addEventListener('click', () => $('#modal').classList.add('hidd
 $('#modalSave').addEventListener('click', async () => {
   CFG.provider = $('#providerSel').value;
   CFG.model = $('#modelSel').value;
-  const k = $('#keyInput').value.trim();
-  if (k) { const pv = CFG.provider; if (pv === 'gemini') CFG.geminiKey = k; else if (pv === 'openrouter') CFG.openrouterKey = k; else CFG.groqKey = k; }
+  const k1 = ($('#keyGroq2') || {}).value ? $('#keyGroq2').value.trim() : '';
+  const k2 = ($('#keyGemini2') || {}).value ? $('#keyGemini2').value.trim() : '';
+  const k3 = ($('#keyOpenRouter2') || {}).value ? $('#keyOpenRouter2').value.trim() : '';
+  if (k1) CFG.groqKey = k1;
+  if (k2) CFG.geminiKey = k2;
+  if (k3) CFG.openrouterKey = k3;
   saveCfg();
-  $('#keyInput').value = '';
+  DEAD.clear();
+  ['#keyGroq2', '#keyGemini2', '#keyOpenRouter2'].forEach(sel => { const n = $(sel); if (n) n.value = ''; });
   $('#modal').classList.add('hidden');
-  await boot();
+  await detectEngine();
+  refreshEngineChip();
+  buildModelSelect();
 });
 
 $('#startBtn').addEventListener('click', async () => {
