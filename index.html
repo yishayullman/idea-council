@@ -957,7 +957,7 @@ function renderBoard() {
 /*  דיון פתוח: הסוכנים מחליטים מי מדבר, לא תור קבוע                     */
 /* ------------------------------------------------------------------ */
 const SPEAKERS = ['scout', 'pain', 'tech', 'skeptic', 'defender', 'market', 'gtm'];
-const LANG_RULE = '\n\nכלל ברזל: כל הפלט שלך בעברית בלבד, גם אם הקלט באנגלית. אסור לענות באנגלית.';
+const LANG_RULE = '\n\nכלל ברזל: כל הפלט שלך בעברית בלבד, גם אם הקלט באנגלית. אסור לענות באנגלית. כתוב עברית תקנית ורהוטה, בלי שגיאות כתיב, בלי תרגום מילולי מאנגלית ובלי מילים באנגלית בתוך המשפט.';
 const PROTOCOL = `
 
 אתה משתתף בדיון פתוח, לא בתור קבוע. אחרי שמישהו מדבר אתה יכול לחזור ולדבר שוב אם יש לך משהו מהותי.
@@ -1045,6 +1045,54 @@ async function chairTurn() {
 /* ------------------------------------------------------------------ */
 /*  הריצה                                                              */
 /* ------------------------------------------------------------------ */
+
+const SCREEN_RULE = `
+
+סינון מוקדם — חובה לפני שאתה מציע:
+- מי כבר עושה את זה? אם מוצר גדול וקיים עושה בדיוק את זה (פייפאל, אפוורק, אובר, גוגל, בנק, קופה קיימת) — פסול את הרעיון, או נסח מחדש כך שיהיה ברור מה שונה ואיך הוא מנצח.
+- האם נדרש רישיון, אישור רגולטורי, חשבון נאמנות או רגולציה פיננסית? אם כן — אמור את זה מפורשות, ואם זה חוסם — פסול.
+- אם זה פיצ'ר קטן שאפשר להוסיף למוצר קיים — פסול.
+- עדיף רעיון אחד חזק משלושה בינוניים.`;
+
+async function discussionLoop(budget, openerQuestion, spoken) {
+  const queue = [{ agent: 'skeptic', question: openerQuestion, from: 'chair' }];
+  let turns = 0, sinceChair = 0, converged = false;
+
+  while (queue.length && turns < budget && !S.abort.stop) {
+    const job = queue.shift();
+    if ((spoken[job.agent] || 0) >= 3) continue;
+    const isReply = job.from && job.from !== 'chair' && job.from !== 'self';
+    setStepText(`דיון פתוח · ${turns + 1}/${budget} · ${shortName(job.agent)} ${isReply ? 'מגיב ל' + shortName(job.from) : 'מדבר'}`);
+    const d = await agentTurn(job.agent, speakPrompt(job), isReply ? 'מגיב' : 'מדבר', { from: job.from, protocol: true, maxTokens: 1500 });
+    spoken[job.agent] = (spoken[job.agent] || 0) + 1;
+    turns++; sinceChair++;
+
+    (Array.isArray(d.calls_on) ? d.calls_on : []).forEach(c => {
+      const a = String((c && c.agent) || '').toLowerCase().trim();
+      if (SPEAKERS.includes(a) && a !== job.agent && (spoken[a] || 0) < 3 && queue.length < 3) {
+        queue.push({ agent: a, question: (c && c.question) || 'הגב למה שנאמר.', from: job.agent });
+      }
+    });
+    if (d.wants_floor && (spoken[job.agent] || 0) < 2) {
+      queue.push({ agent: job.agent, question: 'ביקשת את רשות הדיבור — מה עוד יש לך להוסיף?', from: 'self' });
+    }
+
+    if ((sinceChair >= 3 || !queue.length) && turns < budget && !S.abort.stop) {
+      sinceChair = 0;
+      setStepText('יו״ר הדיון מחליטה מי הבא');
+      const st = await chairTurn();
+      if (st.converge) { converged = true; break; }
+      (Array.isArray(st.next) ? st.next : []).slice(0, 2).forEach(x => {
+        const a = String((x && x.agent) || '').toLowerCase().trim();
+        if (SPEAKERS.includes(a) && (spoken[a] || 0) < 3) {
+          queue.push({ agent: a, question: (x && x.question) || 'קדם את הדיון.', from: 'chair' });
+        }
+      });
+    }
+  }
+  return { turns, converged };
+}
+
 async function runCouncil(brief) {
   S.running = true; S.calls = 0; S.step = 0; S.transcript = []; S.ideas = []; S.verdicts = {}; S.final = null;
   S.abort = { stop: false };
@@ -1067,7 +1115,7 @@ async function runCouncil(brief) {
     const proposed = [];
     for (const id of ['scout', 'pain', 'tech']) {
       if (S.abort.stop) throw new Error('נעצר');
-      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות. כל רעיון חייב לעמוד בכללים שלך.`, 'מציע');
+      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות. כל רעיון חייב לעמוד בכללים שלך ולעבור את הסינון המוקדם.`, 'מציע', { sys: AGENTS[id].system + SCREEN_RULE });
       (d.ideas || []).forEach(i => proposed.push(Object.assign({ proposer: id }, i)));
     }
     if (!proposed.length) throw new Error('לא התקבלו רעיונות מהסוכנים');
@@ -1076,7 +1124,7 @@ async function runCouncil(brief) {
     setPhase('שלב 2 · איחוד וסינון ראשוני');
     setStepText(`${proposed.length} רעיונות גולמיים → מסננים ל-${n}`);
     const mod = await agentTurn('moderator',
-      `${briefText(brief)}\n\nאלה הרעיונות הגולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model, proposer: p.proposer })), null, 1)}\n\nאחד, סנן, ותן עד ${n} רעיונות עם מזהים i1, i2, i3...`, 'מאחד');
+      `${briefText(brief)}\n\nאלה הרעיונות הגולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model, proposer: p.proposer })), null, 1)}\n\nאחד, סנן, ותן עד ${n} רעיונות עם מזהים i1, i2, i3...\nבסינון: פסול רעיון שיש לו מתחרה ישיר גדול שכבר עושה את זה, או שדורש רישיון רגולטורי כבד (כספים, נאמנות, בריאות). אם פסלת — אמור זאת ב-says.`, 'מאחד');
     S.ideas = (mod.ideas || []).slice(0, n).map((i, k) => ({
       id: 'i' + (k + 1), title: i.title, one_liner: i.one_liner, who: i.who,
       how_it_works: i.how_it_works, business_model: i.business_model
@@ -1087,46 +1135,59 @@ async function runCouncil(brief) {
     /* ---------- שלב 3: דיון פתוח ---------- */
     setPhase('שלב 3 · דיון פתוח');
     const spoken = {}; SPEAKERS.forEach(a => spoken[a] = 0);
-    const queue = [{ agent: 'skeptic', question: 'פתח את הדיון: מה הפגם שיכול להרוג את הרעיון החזק ביותר, ומי צריך לענות על זה?', from: 'chair' }];
-    let turns = 0, sinceChair = 0, converged = false;
-
-    while (queue.length && turns < budget && !S.abort.stop) {
-      const job = queue.shift();
-      if ((spoken[job.agent] || 0) >= 3) continue;
-      setStepText(`דיון פתוח · ${turns + 1}/${budget} · ${shortName(job.agent)} מדבר${job.from && job.from !== 'chair' && job.from !== 'self' ? ' (מגיב ל' + shortName(job.from) + ')' : ''}`);
-      const d = await agentTurn(job.agent, speakPrompt(job), job.from && job.from !== 'chair' && job.from !== 'self' ? 'מגיב' : 'מדבר', { from: job.from, protocol: true, maxTokens: 1500 });
-      spoken[job.agent] = (spoken[job.agent] || 0) + 1;
-      turns++; sinceChair++;
-
-      (Array.isArray(d.calls_on) ? d.calls_on : []).forEach(c => {
-        const a = String((c && c.agent) || '').toLowerCase().trim();
-        if (SPEAKERS.includes(a) && a !== job.agent && (spoken[a] || 0) < 3 && queue.length < 3) {
-          queue.push({ agent: a, question: (c && c.question) || 'הגב למה שנאמר.', from: job.agent });
-        }
-      });
-      if (d.wants_floor && (spoken[job.agent] || 0) < 2) {
-        queue.push({ agent: job.agent, question: 'ביקשת את רשות הדיבור — מה עוד יש לך להוסיף?', from: 'self' });
-      }
-
-      if ((sinceChair >= 3 || !queue.length) && turns < budget && !S.abort.stop) {
-        sinceChair = 0;
-        setStepText('יו״ר הדיון מחליטה מי הבא');
-        const st = await chairTurn();
-        if (st.converge) { converged = true; break; }
-        (Array.isArray(st.next) ? st.next : []).slice(0, 2).forEach(x => {
-          const a = String((x && x.agent) || '').toLowerCase().trim();
-          if (SPEAKERS.includes(a) && (spoken[a] || 0) < 3) {
-            queue.push({ agent: a, question: (x && x.question) || 'קדם את הדיון.', from: 'chair' });
-          }
-        });
-      }
-    }
+    const d1 = await discussionLoop(budget, 'פתח את הדיון: מה הפגם שיכול להרוג את הרעיון החזק ביותר, ומי צריך לענות על זה?', spoken);
+    let turns = d1.turns, converged = d1.converged;
     if (S.abort.stop) throw new Error('נעצר');
 
     /* ---------- שלב 4: פסק דין ---------- */
     setPhase('שלב 4 · פסק דין');
     setStepText(converged ? 'הדיון התכנס — השופטת פוסקת' : 'השופטת מסכמת את הדיון');
-    const verdict = await agentTurn('judge', verdictPrompt(), 'פוסקת');
+    let verdict = await agentTurn('judge', verdictPrompt(), 'פוסקת');
+    normalizeVerdict(verdict);
+    applyVerdict(verdict); renderBoard();
+
+    /* ---------- שלב 5: סבב רעיונות חדש אם הכל נפסל ---------- */
+    const totals = (verdict.scores || []).map(x => Number(x.total) || 0);
+    const bestScore = totals.length ? Math.max.apply(null, totals) : 0;
+    const allDead = (verdict.scores || []).length > 0 && (verdict.scores || []).every(x => x.verdict === 'dead');
+    if ((allDead || bestScore < 30) && !S.abort.stop) {
+      setPhase('שלב 5 · סבב רעיונות חדש');
+      setStepText('כל הרעיונות נפסלו — המועצה מייצרת סבב חדש עם הלקחים');
+      const lessons = 'מה נפסל ולמה:\n' + S.ideas.map(i => {
+        const sc = (verdict.scores || []).find(x => x.id === i.id) || {};
+        return `- ${i.title}: ${sc.reason || (sc.verdict === 'dead' ? 'נפסל' : 'ציון ' + (sc.total || '?'))}`;
+      }).join('\n');
+      const fresh = [];
+      for (const id of ['scout', 'pain', 'tech']) {
+        if (S.abort.stop) break;
+        const d = await agentTurn(id,
+          `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי — לא וריאציה של מה שנפסל. חובה לעבור את הסינון המוקדם: מתחרים קיימים ורגולציה.`,
+          'מציע סבב ב׳', { sys: AGENTS[id].system + SCREEN_RULE });
+        (d.ideas || []).forEach(i => fresh.push(Object.assign({ proposer: id }, i)));
+      }
+      if (fresh.length) {
+        const startId = S.ideas.length;
+        const mod2 = await agentTurn('moderator',
+          `${briefText(S.brief)}\n\nרעיונות חדשים לסבב שני (הקודמים נפסלו — אל תחזיר אותם):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works, business_model: f.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד 3 רעיונות חדשים.`,
+          'מאחד סבב ב׳');
+        const added = (mod2.ideas || []).slice(0, 3).map((i, k) => ({
+          id: 'i' + (startId + k + 1), title: i.title, one_liner: i.one_liner,
+          who: i.who, how_it_works: i.how_it_works, business_model: i.business_model
+        }));
+        added.forEach(a => S.ideas.push(a));
+        renderBoard();
+
+        if (added.length) {
+          const newTitles = added.map(a => a.title).join(', ');
+          const d2 = await discussionLoop(4, `הרעיונות החדשים הם: ${newTitles}. מה הפגם החזק בכל אחד מהם, ומי צריך להגיב?`, spoken);
+          turns += d2.turns;
+          if (S.abort.stop) throw new Error('נעצר');
+          setStepText('פסק דין סופי על הסבב החדש');
+          verdict = await agentTurn('judge', verdictPrompt() + `\n\nהתייחס בעיקר לרעיונות החדשים (${added.map(a => a.id).join(', ')}). הישנים כבר נפסלו בסבב הקודם — תן להם ציון רק אם אתה משנה דעה.`, 'פוסקת');
+          normalizeVerdict(verdict);
+        }
+      }
+    }
 
     S.final = { verdict, shortlist: S.ideas };
     applyVerdict(verdict);
@@ -1153,6 +1214,25 @@ async function runCouncil(brief) {
   }
 }
 
+
+
+function ideaById(id) { return S.ideas.find(i => i.id === id); }
+
+function normalizeVerdict(v) {
+  if (!v) return v;
+  v.validation_plan = v.validation_plan || v.validation || v.plan || v.next_steps || v.validation_steps || [];
+  if (typeof v.validation_plan === 'string') v.validation_plan = [v.validation_plan];
+  v.biggest_risk = v.biggest_risk || v.risk || v.main_risk || v.critical_risk || '';
+  v.who_pays = v.who_pays || v.payer || '';
+  v.winner_why = v.winner_why || v.why || '';
+  (v.scores || []).forEach(sc => {
+    const sum = ['market', 'moat', 'feasibility', 'timing', 'gtm']
+      .map(k => Number(sc[k]) || 0).reduce((a, b) => a + b, 0);
+    if (sum > 0) sc.total = sum;
+    else sc.total = Number(sc.total) || 0;
+  });
+  return v;
+}
 
 function applyVerdict(v) {
   (v.scores || []).forEach(s => {
@@ -1288,9 +1368,11 @@ function exportMarkdown() {
   });
   if (S.final && S.final.verdict) {
     const v = S.final.verdict;
-    lines.push('## פסק דין', '', `**מנצח:** ${v.winner_id} — ${v.winner_why || ''}`, '', '**תוכנית אימות:**');
-    (v.validation_plan || []).forEach((x, i) => lines.push(`${i + 1}. ${x}`));
-    lines.push('', `**סיכון גדול:** ${v.biggest_risk || ''}`);
+    const winIdea = ideaById(v.winner_id);
+    lines.push('## פסק דין', '', `**מנצח:** ${winIdea ? winIdea.title : (v.winner_id || '—')} — ${v.winner_why || ''}`, '', '**תוכנית אימות:**');
+    const plan = (v.validation_plan && v.validation_plan.length) ? v.validation_plan : ['לבדוק את הסיכון המרכזי בשיחה עם 5 לקוחות פוטנציאליים', 'לבדוק מי כבר עושה את זה ומה שונה', 'לבנות עמוד נחיתה ולמדוד התעניינות'];
+    plan.forEach((x, i) => lines.push(`${i + 1}. ${x}`));
+    lines.push('', `**סיכון גדול:** ${v.biggest_risk || 'לא צוין במפורש — הסיכון המרכזי הוא שהרעיון לא ימצא מי שישלם עליו'}`);
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
   const a = document.createElement('a');
