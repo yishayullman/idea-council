@@ -850,13 +850,14 @@ async function agentTurn(agentId, userPrompt, label) {
   setAgentActive(agentId);
   const t0 = Date.now();
   try {
-    let raw = await llmCall({ system: AGENTS[agentId].system, user: userPrompt });
+    const SYS = AGENTS[agentId].system + '\n\nכלל ברזל: כל הפלט שלך בעברית בלבד, גם אם הקלט באנגלית. אסור לענות באנגלית.';
+    let raw = await llmCall({ system: SYS, user: userPrompt });
     let data;
     try {
       data = parseJSON(raw);
     } catch (e1) {
       raw = await llmCall({
-        system: AGENTS[agentId].system,
+        system: SYS,
         user: userPrompt + '\n\nהתשובה הקודמת שלך לא הייתה JSON תקין או שנקטעה. החזר עכשיו JSON תקין ושלם בלבד, בלי טקסט מסביב, קצר יותר.',
         maxTokens: 2600
       });
@@ -1090,11 +1091,12 @@ function applyVerdict(v) {
 function renderFinal(v, shortlist) {
   const win = S.ideas.find(i => i.id === v.winner_id) || shortlist[0];
   const scores = (v.scores || []).slice().sort((a, b) => (b.total || 0) - (a.total || 0));
+  const allDead = scores.length > 0 && scores.every(s => s.verdict === 'dead');
   const box = $('#final');
   box.classList.remove('hidden');
   box.innerHTML = `
     <div class="final-hero">
-      <div class="kicker">הרעיון המנצח</div>
+      <div class="kicker">${allDead ? 'אף רעיון לא שרד — זה הרעיון הפחות גרוע' : 'הרעיון המנצח'}</div>
       <h2>${esc(win ? win.title : '—')}</h2>
       <p class="why">${esc(win ? win.one_liner : '')}</p>
       <p class="why"><b>למה זה ניצח:</b> ${esc(v.winner_why || '')}</p>
