@@ -1302,7 +1302,7 @@ async function runCouncil(brief) {
     /* ---------- שלב 2: איחוד ---------- */
     setPhase('שלב 2 · איחוד');
     const mod = await agentTurn('moderator',
-      `${briefText(brief)}\n\nרעיונות גולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד ${maxIdeas} רעיונות. פסול רעיון עם מתחרה ישיר גדול או רישיון כבד.`, 'מאחד');
+      `${briefText(brief)}\n\nרעיונות גולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד ${maxIdeas} רעיונות. אם יש בידיך ${maxIdeas} רעיונות שהם שונים זה מזה — השאר את כולם, אל תאחד אותם סתם. פסול רק רעיון עם מתחרה ישיר גדול או רישיון כבד.`, 'מאחד');
     S.ideas = (mod.ideas || []).slice(0, maxIdeas).map((i, k) => ({
       id: 'i' + (k + 1), title: i.title, one_liner: i.one_liner, who: i.who,
       how_it_works: i.how_it_works, business_model: i.business_model
@@ -1401,6 +1401,49 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
 
 תני פסק דין סופי: ציון 1-10 בחמישה קריטריונים לכל רעיון (שוק, חפיר, ישימות, תזמון, הפצה; סה"כ עד 50), מי מנצח ולמה, מה הסיכון הגדול, ושלושה צעדים לבדוק השבוע. אם כל הרעיונות חלשים — תגידי את זה בפה מלא.`, 'פוסקת', { maxTokens: 1800 });
     normalizeVerdict(verdict);
+
+    /* ---------- שלב 7: סבב חדש אם גם אחרי הביקורת אין רעיון חזק ---------- */
+    let bestTotal = 0;
+    (verdict.scores || []).forEach(sc => { bestTotal = Math.max(bestTotal, Number(sc.total) || 0); });
+    if (bestTotal < 30 && !S.abort.stop) {
+      setPhase('שלב 7 · סבב חדש');
+      setStepText('השופטת פסלה את כל מה שנבחן — מחפשים כיוון חדש עם הלקחים');
+      const lessons = 'מה נפסל ולמה:\n' + S.ideas.map(i => {
+        const sc = (verdict.scores || []).find(x => x.id === i.id) || {};
+        return `- ${i.title}: ${sc.reason || ''}`;
+      }).join('\n');
+      const fresh = [];
+      for (const id of ['scout', 'pain', 'tech']) {
+        if (S.abort.stop) break;
+        try {
+          const d = await agentTurn(id, `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי, לא וריאציה של מה שנפסל. חובה: מתחרים קיימים ורגולציה נבדקו מראש.`, 'מציע חדש', { sys: AGENTS[id].system + SCREEN_RULE });
+          (d.ideas || []).forEach(i => fresh.push(Object.assign({ proposer: id }, i)));
+        } catch (e) { if (e && e.message === 'נעצר') throw e; }
+      }
+      if (fresh.length) {
+        const startId = S.ideas.length;
+        const mod2 = await agentTurn('moderator', `${briefText(S.brief)}\n\nרעיונות חדשים (הקודמים נפסלו — אל תחזיר אותם):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works })), null, 1)}\n\nבחר עד 2 רעיונות חדשים ושונים.`, 'מאחד חדש');
+        const added = (mod2.ideas || []).slice(0, 2).map((i, k) => ({ id: 'i' + (startId + k + 1), title: i.title, one_liner: i.one_liner, who: i.who, how_it_works: i.how_it_works, business_model: i.business_model }));
+        added.forEach(a => S.ideas.push(a));
+        renderBoard();
+        for (const idea of added) {
+          if (S.abort.stop) throw new Error('נעצר');
+          const rec = { idea, flaws: [], solutions: [], notes: [] };
+          records[idea.id] = rec;
+          setPhase(`סבב חדש · ביקורת · ${idea.title}`);
+          for (const ag of ['skeptic', 'defender']) {
+            if (S.abort.stop) throw new Error('נעצר');
+            try { await gauntletTurn(ag, rec); } catch (e) { if (e && e.message === 'נעצר') throw e; }
+          }
+        }
+        if (!S.abort.stop) {
+          setStepText('פסק דין סופי על הסבב החדש');
+          const v2 = await agentTurn('judge', `${briefText(S.brief)}\n\n${S.ideas.map(i => recordText(records[i.id] || { idea: i, flaws: [], solutions: [], notes: [] })).join('\n\n———\n\n')}\n\nהתייחס בעיקר לרעיונות החדשים (${added.map(a => a.id).join(', ')}). תני ציונים, מנצח, הסיכון הגדול, מי משלם, ושלושה צעדים לבדוק השבוע.`, 'פוסקת', { maxTokens: 1600 });
+          normalizeVerdict(v2);
+          verdict = v2;
+        }
+      }
+    }
 
     S.records = records;
     S.final = { verdict, shortlist: survivors.length ? survivors : S.ideas };
@@ -1572,13 +1615,13 @@ function renderFinal(v, shortlist) {
       </div>
       <div class="panel">
         <h3>תוכנית אימות לשבוע הקרוב</h3>
-        <ol>${(v.validation_plan || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>לא ניתנה תוכנית</li>'}</ol>
+        <ol>${((v.validation_plan && v.validation_plan.length) ? v.validation_plan : ['לדבר עם חמישה לקוחות פוטנציאליים ולשאול מה הם משלמים היום','לבדוק מי כבר עושה את זה ומה בדיוק שונה','לבנות עמוד נחיתה ולמדוד התעניינות']).map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       </div>
       <div class="panel">
         <h3>הסיכון הגדול</h3>
-        <p>${esc(v.biggest_risk || (S.verdicts[win && win.id] || {}).remainingRisk || '—')}</p>
+        <p>${esc(v.biggest_risk || (S.verdicts[win && win.id] || {}).remainingRisk || 'הסיכון המרכזי: שאין מי שישלם על זה מספיק')}</p>
         <h3 style="margin-top:14px">מי משלם</h3>
-        <p>${esc(v.who_pays || ((S.verdicts[win && win.id] || {}).market || {}).who_pays || '—')}</p>
+        <p>${esc(v.who_pays || 'לא נקבע בדיון — צריך לבדוק את זה ראשון')}</p>
       </div>
       <div class="panel">
         <h3>הפגמים המרכזיים ואיך נענו</h3>
