@@ -694,7 +694,7 @@ function hebrewError(e) {
   const m = String((e && e.message) || e || '');
   if (/quota_paused/.test(m)) return 'מכסת המודל החינמי נגמרה לרגע זה. הדיון מושהה — נסה שוב בעוד כמה דקות, או הפעל מנוע גיבוי בהגדרות.';
   if (/rate|429|limit|quota|tokens per minute|tpm/i.test(m)) return 'המודל החינמי הגיע למכסת הדקה. נסה שוב בעוד דקה — הדיון ימשיך מאותה נקודה.';
-  if (/json|parse/i.test(m)) return 'המודל החזיר תשובה לא תקינה. נסה שוב.';
+  if (/json|parse|validate/i.test(m)) return 'המודל החזיר תשובה לא תקינה. הדיון מנסה שוב.';
   if (/abort|timeout|network|fetch/i.test(m)) return 'החיבור למודל נקטע. בדוק אינטרנט ונסה שוב.';
   return 'שגיאה זמנית במודל. נסה שוב בעוד רגע.';
 }
@@ -1415,7 +1415,7 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
 
   } catch (e) {
     setPhase(e.message === 'נעצר' ? 'נעצר' : 'הדיון נקטע');
-    setStepText(e.message === 'נעצר' ? 'עצרת את הדיון' : ('שגיאה: ' + (e.message || e)));
+    setStepText(e.message === 'נעצר' ? 'עצרת את הדיון' : ('שגיאה: ' + hebrewError(e)));
     if (e.message !== 'נעצר') {
       const w = el('div', 'evt');
       w.innerHTML = `<div class="err">⚠︎ הדיון נעצר: ${esc(hebrewError(e))}<br><span class="muted small">אפשר ללחוץ "התחל דיון" שוב. מנוע חינמי נתקע במגבלת קצב — נסה שוב בעוד דקה.</span></div>`;
