@@ -18,8 +18,9 @@ module.exports = async function handler(req, res) {
   const model = body.model || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 55000);
-  try {
-    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+
+  async function ask(useJsonMode) {
+    return await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       signal: controller.signal,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
@@ -28,9 +29,18 @@ module.exports = async function handler(req, res) {
         messages,
         temperature: typeof body.temperature === 'number' ? body.temperature : 0.85,
         max_tokens: body.max_tokens || 2000
-      }, body.json === false ? {} : { response_format: { type: 'json_object' } }))
+      }, (body.json === false || !useJsonMode) ? {} : { response_format: { type: 'json_object' } }))
     });
-    const text = await r.text();
+  }
+
+  try {
+    let r = await ask(true);
+    let text = await r.text();
+    // Groq can reject json_object mode when the model's own output fails validation; retry without it.
+    if (!r.ok && /Failed to validate JSON|failed_generation/i.test(text)) {
+      r = await ask(false);
+      text = await r.text();
+    }
     let j = {};
     try { j = JSON.parse(text); } catch (e) {}
     if (!r.ok) {
