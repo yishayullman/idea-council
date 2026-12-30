@@ -363,6 +363,17 @@ pre.code{
     </div>
   </section>
 
+  <div id="resumeBar" class="card hidden" style="border-color:rgba(255,180,84,.45)">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <b>יש דיון שלא הסתיים</b>
+        <div class="muted small" id="resumeInfo"></div>
+      </div>
+      <button id="resumeBtn" class="btn btn-primary">המשך מהמקום שנעצר</button>
+      <button id="discardBtn" class="btn btn-ghost">מחק והתחל חדש</button>
+    </div>
+  </div>
+
   <!-- ============ RUN ============ -->
   <section id="run" class="hidden">
     <div class="card progress-card">
@@ -633,8 +644,6 @@ const CRITERIA = [
   {key:'gtm', label:'הפצה'}
 ];
 
-</script>
-<script>
 /* =========================================================================
    app.js — מנוע הסוכנים, ניהול הדיון והממשק
    ========================================================================= */
@@ -651,7 +660,7 @@ const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
 const S = {
   running: false, abort: null, calls: 0, t0: 0, timer: null,
-  brief: null, ideas: [], verdicts: {}, transcript: [], final: null, dev: [], devRunning: false, records: {},
+  brief: null, ideas: [], verdicts: {}, transcript: [], final: null, dev: [], devRunning: false, records: {}, cache: {},
   mode: 'none', model: '', steps: 0, step: 0
 };
 
@@ -1016,8 +1025,32 @@ function buildDetail(agentId, d) {
   return det;
 }
 
+const RUN_KEY = 'council.run.v1';
+function saveRun() {
+  try {
+    if (!S.brief) return;
+    localStorage.setItem(RUN_KEY, JSON.stringify({
+      brief: S.brief, cache: S.cache || {}, savedAt: Date.now()
+    }));
+  } catch (e) { /* אין מקום — לא קריטי */ }
+}
+function loadRun() {
+  try { return JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); } catch (e) { return null; }
+}
+function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch (e) {} }
+
 async function agentTurn(agentId, userPrompt, label, meta) {
   meta = meta || {};
+  const stepId = meta.step || null;
+  if (stepId && S.cache && S.cache[stepId]) {
+    const cached = S.cache[stepId];
+    const wrap0 = addThinking(agentId, label);
+    fillEvent(wrap0, agentId, cached.data, cached.ms || 0);
+    S.transcript.push({ agent: agentId, data: cached.data, ms: cached.ms || 0, to: meta.from, chair: !!meta.sys });
+    setAgentDone(agentId);
+    bumpStep();
+    return cached.data;
+  }
   const wrap = addThinking(agentId, label);
   if (meta.from && meta.from !== 'chair' && meta.from !== 'self' && AGENTS[meta.from]) {
     wrap.dataset.to = meta.from;
@@ -1042,6 +1075,7 @@ async function agentTurn(agentId, userPrompt, label, meta) {
     $('#callCount').textContent = S.calls + ' קריאות';
     fillEvent(wrap, agentId, data, Date.now() - t0);
     S.transcript.push({ agent: agentId, data, ms: Date.now() - t0, to: meta.from, chair: !!meta.sys });
+    if (stepId) { S.cache[stepId] = { data, ms: Date.now() - t0 }; saveRun(); }
     return data;
   } catch (e) {
     wrap.querySelector('.thinking').outerHTML = `<div class="err">⚠︎ ${esc(hebrewError(e))}</div>`;
@@ -1242,7 +1276,7 @@ function gauntletTask(agent) {
   }[agent] || 'קדם את הדיון.';
 }
 
-async function gauntletTurn(agent, rec, extraQuestion) {
+async function gauntletTurn(agent, rec, extraQuestion, stepId) {
   const q = extraQuestion ? `\n\nשאלה שהופנתה אליך: ${extraQuestion}` : '';
   const prompt = `${briefText(S.brief)}
 
@@ -1251,7 +1285,7 @@ ${recordText(rec)}
 התפקיד שלך בסבב הזה: ${gauntletTask(agent)}${q}
 
 היה קונקרטי וחד. בלי חזרות על מה שכבר נאמר. אם הרעיון מת בעינייך — תגיד את זה בגלוי.`;
-  const d = await agentTurn(agent, prompt, agent === 'defender' ? 'מגן' : 'בודק', { protocol: true, maxTokens: 1100 });
+  const d = await agentTurn(agent, prompt, agent === 'defender' ? 'מגן' : 'בודק', { protocol: true, maxTokens: 1100, step: stepId || ('g:' + rec.idea.id + ':' + agent + (extraQuestion ? ':x' : '')) });
   (d.flaws || []).forEach(f => rec.flaws.push(f));
   (d.rebuttals || []).forEach(r => rec.solutions.push(r));
   rec.notes.push({ agent, says: d.says });
@@ -1267,13 +1301,14 @@ ${recordText(rec)}
 - אם יש פגם קטלני שלא נענה — פסלי מיד. אל תרחמי על רעיון חלש.
 - אם הרעיון שורד אבל יש שאלה אחת קריטית שלא נענתה — אפשר להמשיך, ותגידי מה צריך לבדוק.
 החזר JSON תקין בלבד: {"says":"משפט אחד","advance":true,"why":"למה","must_check":"מה חייב להיבדק בהמשך"}`;
-  return await agentTurn('judge', prompt, 'מחליטה', { sys: AGENTS.judge.system + '\n\nאת גם יושבת הראש: את מחליטה אם רעיון ממשיך או נפסל, ופוסלת בלי היסוס רעיון עם פגם קטלני שלא נענה.' + LANG_RULE, maxTokens: 700 });
+  return await agentTurn('judge', prompt, 'מחליטה', { step: 'chair:' + rec.idea.id, sys: AGENTS.judge.system + '\n\nאת גם יושבת הראש: את מחליטה אם רעיון ממשיך או נפסל, ופוסלת בלי היסוס רעיון עם פגם קטלני שלא נענה.' + LANG_RULE, maxTokens: 700 });
 }
 
 async function runCouncil(brief) {
   S.brief = brief;
   S.running = true; S.calls = 0; S.step = 0; S.transcript = []; S.ideas = []; S.verdicts = {}; S.final = null;
   S.abort = { stop: false }; S.dev = []; S.devRunning = false; S.records = {};
+  if (!S.resuming) { S.cache = {}; clearRun(); } else { S.resuming = false; }
   $('#dev').classList.add('hidden'); $('#dev').innerHTML = '';
   $('#feed').innerHTML = ''; $('#final').classList.add('hidden'); $('#final').innerHTML = '';
   $('#followup').classList.add('hidden'); $('#exportBox').classList.add('hidden');
@@ -1294,7 +1329,7 @@ async function runCouncil(brief) {
     const proposed = [];
     for (const id of ['scout', 'pain', 'tech']) {
       if (S.abort.stop) throw new Error('נעצר');
-      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות חזקים. כל רעיון חייב לעבור את הסינון המוקדם.`, 'מציע', { sys: AGENTS[id].system + SCREEN_RULE });
+      const d = await agentTurn(id, `${briefText(brief)}\n\nהצע ${per} רעיונות חזקים. כל רעיון חייב לעבור את הסינון המוקדם.`, 'מציע', { step: 'prop:' + id, sys: AGENTS[id].system + SCREEN_RULE });
       (d.ideas || []).forEach(i => proposed.push(Object.assign({ proposer: id }, i)));
     }
     if (!proposed.length) throw new Error('לא התקבלו רעיונות');
@@ -1302,7 +1337,7 @@ async function runCouncil(brief) {
     /* ---------- שלב 2: איחוד ---------- */
     setPhase('שלב 2 · איחוד');
     const mod = await agentTurn('moderator',
-      `${briefText(brief)}\n\nרעיונות גולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד ${maxIdeas} רעיונות. אם יש בידיך ${maxIdeas} רעיונות שהם שונים זה מזה — השאר את כולם, אל תאחד אותם סתם. פסול רק רעיון עם מתחרה ישיר גדול או רישיון כבד.`, 'מאחד');
+      `${briefText(brief)}\n\nרעיונות גולמיים:\n${JSON.stringify(proposed.map(p => ({ title: p.title, one_liner: p.one_liner, who: p.who, how_it_works: p.how_it_works, business_model: p.business_model })), null, 1)}\n\nאחד, סנן, ובחר עד ${maxIdeas} רעיונות. אם יש בידיך ${maxIdeas} רעיונות שהם שונים זה מזה — השאר את כולם, אל תאחד אותם סתם. פסול רק רעיון עם מתחרה ישיר גדול או רישיון כבד.`, 'מאחד', { step: 'merge' });
     S.ideas = (mod.ideas || []).slice(0, maxIdeas).map((i, k) => ({
       id: 'i' + (k + 1), title: i.title, one_liner: i.one_liner, who: i.who,
       how_it_works: i.how_it_works, business_model: i.business_model
@@ -1363,12 +1398,12 @@ async function runCouncil(brief) {
       const fresh = [];
       for (const id of ['scout', 'pain', 'tech']) {
         if (S.abort.stop) break;
-        const d = await agentTurn(id, `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי, לא וריאציה של מה שנפסל. חובה: מתחרים קיימים ורגולציה נבדקו מראש.`, 'מציע חדש', { sys: AGENTS[id].system + SCREEN_RULE });
+        const d = await agentTurn(id, `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי, לא וריאציה של מה שנפסל. חובה: מתחרים קיימים ורגולציה נבדקו מראש.`, 'מציע חדש', { step: 'prop2:' + id, sys: AGENTS[id].system + SCREEN_RULE });
         (d.ideas || []).forEach(i => fresh.push(Object.assign({ proposer: id }, i)));
       }
       if (fresh.length) {
         const startId = S.ideas.length;
-        const mod2 = await agentTurn('moderator', `${briefText(S.brief)}\n\nרעיונות חדשים (הקודמים נפסלו):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works })), null, 1)}\n\nבחר עד 2 רעיונות חדשים.`, 'מאחד חדש');
+        const mod2 = await agentTurn('moderator', `${briefText(S.brief)}\n\nרעיונות חדשים (הקודמים נפסלו):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works })), null, 1)}\n\nבחר עד 2 רעיונות חדשים.`, 'מאחד חדש', { step: 'merge2' });
         const added = (mod2.ideas || []).slice(0, 2).map((i, k) => ({ id: 'i' + (startId + k + 1), title: i.title, one_liner: i.one_liner, who: i.who, how_it_works: i.how_it_works, business_model: i.business_model }));
         added.forEach(a => S.ideas.push(a));
         renderBoard();
@@ -1386,8 +1421,8 @@ async function runCouncil(brief) {
       const top = survivors[0];
       const rec = records[top.id];
       setStepText(`בודקים שוב את "${top.title}" — מה עוד לא נבדק`);
-      await gauntletTurn('skeptic', rec, 'מה הפגם שעוד לא עלה ושהיה הורג את זה בפועל?');
-      await gauntletTurn('defender', rec, 'מה עונים על זה, ומה נשאר פתוח?');
+      await gauntletTurn('skeptic', rec, 'מה הפגם שעוד לא עלה ושהיה הורג את זה בפועל?', 'deep:skeptic');
+      await gauntletTurn('defender', rec, 'מה עונים על זה, ומה נשאר פתוח?', 'deep:defender');
     }
 
     /* ---------- שלב 6: פסק דין ---------- */
@@ -1399,7 +1434,7 @@ ${S.ideas.map(i => recordText(records[i.id] || { idea: i, flaws: [], solutions: 
 
 ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survivors.map(i => i.id + ' (' + i.title + ')').join(', ') : 'אף רעיון לא עבר את הביקורת.'}
 
-תני פסק דין סופי: ציון 1-10 בחמישה קריטריונים לכל רעיון (שוק, חפיר, ישימות, תזמון, הפצה; סה"כ עד 50), מי מנצח ולמה, מה הסיכון הגדול, ושלושה צעדים לבדוק השבוע. אם כל הרעיונות חלשים — תגידי את זה בפה מלא.`, 'פוסקת', { maxTokens: 1800 });
+תני פסק דין סופי: ציון 1-10 בחמישה קריטריונים לכל רעיון (שוק, חפיר, ישימות, תזמון, הפצה; סה"כ עד 50), מי מנצח ולמה, מה הסיכון הגדול, ושלושה צעדים לבדוק השבוע. אם כל הרעיונות חלשים — תגידי את זה בפה מלא.`, 'פוסקת', { maxTokens: 1800, step: 'verdict' });
     normalizeVerdict(verdict);
 
     /* ---------- שלב 7: סבב חדש אם גם אחרי הביקורת אין רעיון חזק ---------- */
@@ -1416,13 +1451,13 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
       for (const id of ['scout', 'pain', 'tech']) {
         if (S.abort.stop) break;
         try {
-          const d = await agentTurn(id, `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי, לא וריאציה של מה שנפסל. חובה: מתחרים קיימים ורגולציה נבדקו מראש.`, 'מציע חדש', { sys: AGENTS[id].system + SCREEN_RULE });
+          const d = await agentTurn(id, `${briefText(S.brief)}\n\n${lessons}\n\nהצע רעיון אחד חדש לגמרי, לא וריאציה של מה שנפסל. חובה: מתחרים קיימים ורגולציה נבדקו מראש.`, 'מציע חדש', { step: 'prop3:' + id, sys: AGENTS[id].system + SCREEN_RULE });
           (d.ideas || []).forEach(i => fresh.push(Object.assign({ proposer: id }, i)));
         } catch (e) { if (e && e.message === 'נעצר') throw e; }
       }
       if (fresh.length) {
         const startId = S.ideas.length;
-        const mod2 = await agentTurn('moderator', `${briefText(S.brief)}\n\nרעיונות חדשים (הקודמים נפסלו — אל תחזיר אותם):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works })), null, 1)}\n\nבחר עד 2 רעיונות חדשים ושונים.`, 'מאחד חדש');
+        const mod2 = await agentTurn('moderator', `${briefText(S.brief)}\n\nרעיונות חדשים (הקודמים נפסלו — אל תחזיר אותם):\n${JSON.stringify(fresh.map(f => ({ title: f.title, one_liner: f.one_liner, who: f.who, how_it_works: f.how_it_works })), null, 1)}\n\nבחר עד 2 רעיונות חדשים ושונים.`, 'מאחד חדש', { step: 'merge3' });
         const added = (mod2.ideas || []).slice(0, 2).map((i, k) => ({ id: 'i' + (startId + k + 1), title: i.title, one_liner: i.one_liner, who: i.who, how_it_works: i.how_it_works, business_model: i.business_model }));
         added.forEach(a => S.ideas.push(a));
         renderBoard();
@@ -1433,7 +1468,7 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
           setPhase(`סבב חדש · ביקורת · ${idea.title}`);
           for (const ag of ['skeptic', 'defender']) {
             if (S.abort.stop) throw new Error('נעצר');
-            try { await gauntletTurn(ag, rec); } catch (e) { if (e && e.message === 'נעצר') throw e; }
+            try { await gauntletTurn(ag, rec, null, 'g2:' + idea.id + ':' + ag); } catch (e) { if (e && e.message === 'נעצר') throw e; }
           }
         }
         if (!S.abort.stop) {
@@ -1453,6 +1488,7 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
     $('#barFill').style.width = '100%';
     setPhase('הדיון הסתיים');
     setStepText(`${S.calls} קריאות מודל · ${S.ideas.length} רעיונות · ${survivors.length} עברו את הביקורת`);
+    clearRun();
     $('#followup').classList.remove('hidden');
     $('#exportBox').classList.remove('hidden');
 
@@ -1787,6 +1823,39 @@ async function boot() {
   $('#providerSel').value = CFG.provider;
   $('#keyGroq').value = CFG.groqKey ? '••••••••' : '';
   $('#keyGemini').value = CFG.geminiKey ? '••••••••' : '';
+}
+
+/* ---------- המשך דיון שנעצר ---------- */
+function showResumeBar() {
+  const saved = loadRun();
+  const bar = document.querySelector('#resumeBar');
+  if (!bar) return;
+  if (!saved || !saved.cache || !Object.keys(saved.cache).length) { bar.classList.add('hidden'); return; }
+  const n = Object.keys(saved.cache).length;
+  const when = new Date(saved.savedAt || Date.now());
+  const info = document.querySelector('#resumeInfo');
+  if (info) info.textContent = `${n} שלבים כבר הושלמו · נשמר ${when.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })} · ${(saved.brief && saved.brief.depth === 'deep') ? 'עומק עמוק' : 'רגיל'}`;
+  bar.classList.remove('hidden');
+}
+
+function wireResume() {
+  const rb = document.querySelector('#resumeBtn');
+  const db = document.querySelector('#discardBtn');
+  if (rb) rb.addEventListener('click', async () => {
+    const saved = loadRun();
+    if (!saved) return;
+    S.cache = saved.cache || {};
+    S.resuming = true;
+    if (saved.brief) {
+      const b = saved.brief;
+      const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+      set('theme', b.theme || ''); set('constraints', b.constraints); set('market', b.market);
+      set('ideaCount', String(b.ideaCount)); set('risk', b.risk); set('depth', b.depth || 'deep');
+      $('#resumeBar').classList.add('hidden');
+      await runCouncil(b);
+    }
+  });
+  if (db) db.addEventListener('click', () => { clearRun(); S.cache = {}; $('#resumeBar').classList.add('hidden'); });
 }
 
 /* ---------- אירועים ---------- */
