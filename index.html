@@ -1823,6 +1823,8 @@ async function boot() {
   $('#providerSel').value = CFG.provider;
   $('#keyGroq').value = CFG.groqKey ? '••••••••' : '';
   $('#keyGemini').value = CFG.geminiKey ? '••••••••' : '';
+  wireResume();
+  showResumeBar();
 }
 
 /* ---------- המשך דיון שנעצר ---------- */
@@ -1841,6 +1843,8 @@ function showResumeBar() {
 function wireResume() {
   const rb = document.querySelector('#resumeBtn');
   const db = document.querySelector('#discardBtn');
+  if (rb && rb.dataset && rb.dataset.wired) return;
+  if (rb && rb.dataset) rb.dataset.wired = '1';
   if (rb) rb.addEventListener('click', async () => {
     const saved = loadRun();
     if (!saved) return;
