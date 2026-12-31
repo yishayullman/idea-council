@@ -1428,7 +1428,7 @@ async function runCouncil(brief) {
     /* ---------- שלב 6: פסק דין ---------- */
     setPhase('שלב 6 · פסק דין');
     setStepText('השופטת מסכמת את כל מה שנאמר');
-    const verdict = await agentTurn('judge', `${briefText(brief)}
+    let verdict = await agentTurn('judge', `${briefText(brief)}
 
 ${S.ideas.map(i => recordText(records[i.id] || { idea: i, flaws: [], solutions: [], notes: [] })).join('\n\n———\n\n')}
 
@@ -1473,7 +1473,7 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
         }
         if (!S.abort.stop) {
           setStepText('פסק דין סופי על הסבב החדש');
-          const v2 = await agentTurn('judge', `${briefText(S.brief)}\n\n${S.ideas.map(i => recordText(records[i.id] || { idea: i, flaws: [], solutions: [], notes: [] })).join('\n\n———\n\n')}\n\nהתייחס בעיקר לרעיונות החדשים (${added.map(a => a.id).join(', ')}). תני ציונים, מנצח, הסיכון הגדול, מי משלם, ושלושה צעדים לבדוק השבוע.`, 'פוסקת', { maxTokens: 1600 });
+          const v2 = await agentTurn('judge', `${briefText(S.brief)}\n\n${S.ideas.map(i => recordText(records[i.id] || { idea: i, flaws: [], solutions: [], notes: [] })).join('\n\n———\n\n')}\n\nהתייחס בעיקר לרעיונות החדשים (${added.map(a => a.id).join(', ')}). תני ציונים, מנצח, הסיכון הגדול, מי משלם, ושלושה צעדים לבדוק השבוע.`, 'פוסקת', { maxTokens: 2000, step: 'verdict2' });
           normalizeVerdict(v2);
           verdict = v2;
         }
