@@ -1288,6 +1288,8 @@ ${recordText(rec)}
   const d = await agentTurn(agent, prompt, agent === 'defender' ? 'מגן' : 'בודק', { protocol: true, maxTokens: 1100, step: stepId || ('g:' + rec.idea.id + ':' + agent + (extraQuestion ? ':x' : '')) });
   (d.flaws || []).forEach(f => rec.flaws.push(f));
   (d.rebuttals || []).forEach(r => rec.solutions.push(r));
+  if (agent === 'market' && (d.incumbents || d.market_size || d.who_pays)) rec.market = { incumbents: d.incumbents || [], market_size: d.market_size || '', who_pays: d.who_pays || '', moat: d.moat || '' };
+  if (agent === 'gtm' && (d.first_100 || d.cheapest_test)) rec.gtm = { first_100: d.first_100 || '', cheapest_test: d.cheapest_test || '' };
   rec.notes.push({ agent, says: d.says });
   return d;
 }
@@ -1672,7 +1674,14 @@ function renderFinal(v, shortlist) {
         })()}
       </div>
       <div class="panel">
-        <h3>מה עוד לא סגור</h3>
+        <h3>מה כבר קיים היום</h3>
+        ${(function(){
+          const rec = (S.records || {})[win && win.id] || {};
+          const mk = rec.market || {};
+          if (!mk.incumbents || !mk.incumbents.length) return '<p class="muted small">הדיון לא איתר מתחרים בשם. זה בעצמו סימן לבדוק לפני שממשיכים.</p>';
+          return '<ul>' + mk.incumbents.slice(0, 8).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (mk.market_size ? `<p class="muted small">גודל שוק: ${esc(mk.market_size)}</p>` : '');
+        })()}
+        <h3 style="margin-top:14px">מה עוד לא סגור</h3>
         <p>${esc(v.next_round_focus || '—')}</p>
         <h3 style="margin-top:14px">צעד ראשון</h3>
         <p>${esc(((S.verdicts[win && win.id] || {}).gtm || {}).cheapest_test || '—')}</p>
@@ -1768,6 +1777,13 @@ function exportMarkdown() {
     const plan = (v.validation_plan && v.validation_plan.length) ? v.validation_plan : ['לבדוק את הסיכון המרכזי בשיחה עם 5 לקוחות פוטנציאליים', 'לבדוק מי כבר עושה את זה ומה שונה', 'לבנות עמוד נחיתה ולמדוד התעניינות'];
     plan.forEach((x, i) => lines.push(`${i + 1}. ${x}`));
     lines.push('', `**סיכון גדול:** ${v.biggest_risk || 'לא צוין במפורש — הסיכון המרכזי הוא שהרעיון לא ימצא מי שישלם עליו'}`);
+    const winRec = (S.records || {})[v.winner_id] || {};
+    const winMk = winRec.market || {};
+    if (winMk.incumbents && winMk.incumbents.length) {
+      lines.push('', '**מה כבר קיים היום:**');
+      winMk.incumbents.forEach(x => lines.push(`- ${x}`));
+      if (winMk.market_size) lines.push('', `גודל שוק: ${winMk.market_size}`);
+    }
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
   const a = document.createElement('a');
