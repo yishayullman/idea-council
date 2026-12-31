@@ -701,6 +701,7 @@ async function gateWait(est) {
 
 function hebrewError(e) {
   const m = String((e && e.message) || e || '');
+  if (/DAILY_CAP/.test(m)) return 'נגמרה מכסת הטוקנים היומית של המנוע החינמי. הדיון נשמר במלואו — אפשר להמשיך אותו מחר בלחיצה אחת על "המשך מהמקום שנעצר".';
   if (/quota_paused/.test(m)) return 'מכסת המודל החינמי נגמרה לרגע זה. הדיון מושהה — נסה שוב בעוד כמה דקות, או הפעל מנוע גיבוי בהגדרות.';
   if (/rate|429|limit|quota|tokens per minute|tpm/i.test(m)) return 'המודל החינמי הגיע למכסת הדקה. נסה שוב בעוד דקה — הדיון ימשיך מאותה נקודה.';
   if (/json|parse|validate/i.test(m)) return 'המודל החזיר תשובה לא תקינה. הדיון מנסה שוב.';
@@ -789,6 +790,9 @@ async function callWithRetries(pid, p) {
       return await prov.call(payload);
     } catch (e) {
       const msg = String((e && e.message) || e);
+      if (/tokens per day|\bTPD\b/i.test(msg)) {
+        throw new Error('DAILY_CAP:' + msg.slice(0, 300));
+      }
       if (/rate|429|limit|quota|tokens per minute|tpm/i.test(msg)) {
         tries++;
         if (tries > 2) throw e;
@@ -1499,7 +1503,8 @@ ${survivors.length ? 'הרעיונות שעברו את הביקורת: ' + survi
     setStepText(e.message === 'נעצר' ? 'עצרת את הדיון' : ('שגיאה: ' + hebrewError(e)));
     if (e.message !== 'נעצר') {
       const w = el('div', 'evt');
-      w.innerHTML = `<div class="err">⚠︎ הדיון נעצר: ${esc(hebrewError(e))}<br><span class="muted small">אפשר ללחוץ "התחל דיון" שוב. מנוע חינמי נתקע במגבלת קצב — נסה שוב בעוד דקה.</span></div>`;
+      const daily = /DAILY_CAP/.test(String((e && e.message) || ''));
+      w.innerHTML = `<div class="err">⚠︎ הדיון נעצר: ${esc(hebrewError(e))}<br><span class="muted small">${daily ? 'הדיון שמור. מחר לוחצים "המשך מהמקום שנעצר" וממשיכים בדיוק מאותה נקודה.' : 'אפשר ללחוץ "התחל דיון" שוב. מנוע חינמי נתקע במגבלת קצב — נסה שוב בעוד דקה.'}</span></div>`;
       $('#feed').appendChild(w);
     }
   } finally {
