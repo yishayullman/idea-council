@@ -1817,14 +1817,14 @@ function buildModelSelect() {
 }
 
 async function boot() {
+  try { wireResume(); showResumeBar(); } catch (e) { /* לא קריטי */ }
   await detectEngine();
   refreshEngineChip();
   buildModelSelect();
-  $('#providerSel').value = CFG.provider;
-  $('#keyGroq').value = CFG.groqKey ? '••••••••' : '';
-  $('#keyGemini').value = CFG.geminiKey ? '••••••••' : '';
-  wireResume();
-  showResumeBar();
+  const ps = $('#providerSel'); if (ps) ps.value = CFG.provider;
+  const kg = $('#keyGroq'); if (kg) kg.value = CFG.groqKey ? '••••••••' : '';
+  const km = $('#keyGemini'); if (km) km.value = CFG.geminiKey ? '••••••••' : '';
+  try { wireResume(); showResumeBar(); } catch (e) { /* לא קריטי */ }
 }
 
 /* ---------- המשך דיון שנעצר ---------- */
